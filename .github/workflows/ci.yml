@@ -42,3 +42,32 @@ jobs:
             fi
           done
           exit $missing
+
+  # Deploys main to indebt.io once checks pass. Needs the repo secret
+  # CLOUDFLARE_API_TOKEN and variable CLOUDFLARE_ACCOUNT_ID; skipped until set.
+  deploy:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate the database, then deploy
+        working-directory: apps/worker
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN is not set; skipping deploy."
+            exit 0
+          fi
+          pnpm db:migrate:production
+          pnpm exec cf deploy --message "CI ${GITHUB_SHA::7}"
