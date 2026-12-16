@@ -12,7 +12,8 @@
 		"test": "vp test",
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint",
 		"db:migrate": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local",
-		"db:migration": "cf d1 migrations create"
+		"db:migration": "cf d1 migrations create",
+		"db:migrate:production": "cf d1 migrations apply 7e4f1f09-e617-4af9-a665-9e4d19858cb9"
 	},
 	"dependencies": {
 		"@cloudflare/workers-oauth-provider": "^1.4.2",

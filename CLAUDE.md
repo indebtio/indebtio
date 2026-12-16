@@ -42,6 +42,17 @@ pnpm db:migration <name>                     # new empty migration file
 - Binding types are generated into `apps/worker/.cloudflare/types/` (`cf workers types`, run by `pnpm check`); the global `Env` type comes from there.
 - Commits need a DCO sign-off (`git commit -s`); CI rejects PRs without it.
 
+## Deploying
+
+Production is the Worker `indebtio` on the custom domain `indebt.io`, with the EU D1 database `indebtio` (ID `7e4f1f09-e617-4af9-a665-9e4d19858cb9`). From `apps/worker`, after `cf auth login`:
+
+```sh
+pnpm db:migrate:production   # apply new migrations first
+cf deploy                     # build and deploy (mode "production")
+```
+
+Production secrets (`SESSION_SECRET`, `CONSENT_SECRET`, `GOOGLE_CLIENT_SECRET`) are stored in Cloudflare and are not kept anywhere in the repo. Set or rotate them with `cf deploy --secrets-file <file>` or `cf workers secrets update`. Rotating `SESSION_SECRET` signs everyone out.
+
 ## Architecture (apps/worker)
 
 One Worker serves everything. `src/index.ts` exports an `OAuthProvider` (`@cloudflare/workers-oauth-provider`) that is both the OAuth 2.1 authorization server and the MCP resource server:
