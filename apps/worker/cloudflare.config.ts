@@ -1,0 +1,51 @@
+import { bindings, defineConfig } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+/**
+ * Indebtio Worker: MCP server (/mcp), OAuth 2.1 authorization server,
+ * sign-in pages and (later) the debtor pages and cron jobs.
+ *
+ * `mode` is "development" under `cf dev`, "test" under Vitest and
+ * "production" for builds and deploys.
+ */
+/** The local development database. Not a real Cloudflare database. */
+export const LOCAL_DB_ID = "00000000-0000-4000-8000-000000000001";
+
+export default defineConfig(({ mode }) => {
+	const production = mode === "production";
+	return {
+		worker: {
+			name: "indebtio",
+			compatibilityDate: "2026-12-08",
+			// nodejs_compat: agents/mcp/server uses AsyncLocalStorage.
+			// global_fetch_strictly_public: OAuth client metadata documents may only be fetched from public URLs.
+			compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
+			entrypoint,
+			observability: { enabled: true },
+			domains: production ? ["indebt.io"] : undefined,
+			env: {
+				// All application data, in the EU jurisdiction. Locally a fixed ID lets
+				// `pnpm db:migrate` target the same database that `cf dev` uses.
+				DB: bindings.d1(
+					production ? { name: "indebtio", jurisdiction: "eu" } : { id: LOCAL_DB_ID },
+				),
+				// Used by @cloudflare/workers-oauth-provider for grants and tokens.
+				OAUTH_KV: bindings.kv(),
+				// Public origin of the app. Passkeys are bound to its hostname.
+				PUBLIC_URL: bindings.text(production ? "https://indebt.io" : "http://localhost:5173"),
+				// Optional: Google sign-in is hidden when the client ID is empty.
+				GOOGLE_CLIENT_ID: bindings.text(""),
+				GOOGLE_CLIENT_SECRET: bindings.secret(),
+				// Signs session and short-lived flow cookies. 32+ random characters.
+				SESSION_SECRET: bindings.secret(),
+				// Signs remembered OAuth consent. 32+ random characters.
+				CONSENT_SECRET: bindings.secret(),
+				// Brute-force protection for sign-in endpoints (per IP).
+				AUTH_RATE_LIMIT: bindings.rateLimit({
+					namespace: "1001",
+					simple: { limit: 20, period: 60 },
+				}),
+			},
+		},
+	};
+});

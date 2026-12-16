@@ -1,0 +1,60 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What Indebtio is
+
+A free, open-source (AGPL-3.0) debt tracker whose main interface is the user's own AI assistant, connected over MCP. It records debts, schedules reminders that the creditor sends themselves, and gives each debtor an account-free web page. It is **not** a debt collector. The product spec lives in a Claude Doc: https://claude.ai/artifact/WMStJg2N4j8nUisBFsNF8Q
+
+Non-negotiable product rules that shape code decisions:
+- **Free to run:** no feature may add a per-user or per-message cost (no SMS, paid email, server-side LLM calls or payment processing). Stay within Cloudflare's free tier.
+- **The assistant is the UI.** Creditor web pages exist only for sign-in, consent and account security. New capabilities are MCP tools first. The REST API and SDK planned for later milestones must sit on the same core logic.
+- **Debtors never signed up:** store only a display name, no contact details. Keep debtor-facing copy calm and neutral.
+- Domains: `indebt.io` is the app (MCP at `/mcp`); `indebtio.com` is the landing page and docs.
+
+## Commands
+
+Run from the repo root (pnpm workspace; Node 22/24/26):
+
+```sh
+pnpm setup      # install, create apps/worker/.dev.vars with random secrets, migrate local DB
+pnpm dev        # cf dev on http://localhost:5173
+pnpm test       # Vitest inside the Workers runtime
+pnpm check      # cf workers types + type-aware lint + format check (vp check)
+pnpm inspector  # MCP Inspector, point it at http://localhost:5173/mcp
+```
+
+Inside `apps/worker`:
+
+```sh
+pnpm vp fmt                                  # format (tabs)
+pnpm vp test test/oauth-mcp.test.ts          # one test file
+pnpm vp test -t "rejects MCP requests"       # tests matching a name
+pnpm db:migrate                              # apply migrations to the local DB
+pnpm db:migration <name>                     # new empty migration file
+```
+
+## Tooling conventions
+
+- Use the **`cf` CLI** with `cloudflare.config.ts`, never Wrangler or a `wrangler.jsonc`. Translate Wrangler examples from docs; discover commands with `cf cli search "<task>"`.
+- The toolchain is **Vite+** (`vp`): `vite-plus` replaces vite/vitest imports (`import { it } from "vite-plus/test"`). Lint is oxlint (type-aware), formatting is `vp fmt`.
+- `cf d1` commands need a database **ID**, not a binding name. Locally the D1 binding uses the fixed ID `00000000-0000-4000-8000-000000000001` (see `LOCAL_DB_ID` in `apps/worker/cloudflare.config.ts` and the `db:migrate` script). Production uses an auto-provisioned EU database.
+- Binding types are generated into `apps/worker/.cloudflare/types/` (`cf workers types`, run by `pnpm check`); the global `Env` type comes from there.
+- Commits need a DCO sign-off (`git commit -s`); CI rejects PRs without it.
+
+## Architecture (apps/worker)
+
+One Worker serves everything. `src/index.ts` exports an `OAuthProvider` (`@cloudflare/workers-oauth-provider`) that is both the OAuth 2.1 authorization server and the MCP resource server:
+
+- **`/mcp`** (`apiRoute`): the provider validates the bearer token (bound to the resource `PUBLIC_URL/mcp`), then `createMcpHandler` from `agents/mcp/server` serves a **stateless** MCP server. `src/mcp/server.ts` builds a fresh `McpServer` (`@modelcontextprotocol/server` v2) per request; tools read the signed-in user with `getMcpAuthContext().props.userId` and keep all state in D1. Every request needs scope `read`; tools that change data should check `write`.
+- **Everything else** (`defaultHandler`) is the Hono app in `src/web/app.tsx`: sign-in, account and the `/authorize` consent flow. The provider injects `env.OAUTH_PROVIDER` (OAuth helpers). `/authorize` sends signed-out users to `/login?next=…`, then shows a per-client consent page (`beginConsent`/`approveConsent`, remembered with `CONSENT_SECRET`) and calls `completeAuthorization` with `props: { userId }`.
+- **Sign-in** (no passwords, no email): passkeys via `@simplewebauthn/server` (`src/auth/passkeys.ts`; the browser side is `public/js/auth.js` using native WebAuthn JSON helpers), optional Google OIDC (`src/auth/google.ts`, enabled when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set), and single-use recovery codes stored as SHA-256 hashes.
+- **Sessions and flow state are stateless signed cookies** (`src/crypto.ts` `signToken`/`verifyToken`, HMAC with `SESSION_SECRET`, a `purpose` string per use). Passkey challenges and Google state live in a 10-minute `__Host-indebtio-flow` cookie, not in KV. This is deliberate: KV's free tier allows only about 1,000 writes a day, and the OAuth provider already needs KV (`OAUTH_KV`) for grants and tokens.
+- **Request guards** in `app.tsx`: an Origin check on every non-GET request (CSRF), the `AUTH_RATE_LIMIT` binding on `/auth/*` by IP, and security headers (CSP, no framing, no referrer). Pages are Hono JSX, which escapes values; this matters because OAuth client names are attacker-controlled.
+- **Data access** is plain SQL over D1 in `src/db/*.ts` (no ORM). Schema changes go in numbered files in `apps/worker/migrations/`; never edit a merged migration.
+
+## Testing notes
+
+- `vitest.config.ts` passes fixed secrets through `miniflare.bindings` (tests never read `.dev.vars`) and applies all migrations through `test/apply-migrations.ts`.
+- `test/oauth-mcp.test.ts` is the end-to-end template. It drives dynamic client registration, `/authorize` with PKCE, recovery-code sign-in, consent, the token exchange and then MCP JSON-RPC calls, using a small cookie-jar `Browser` helper. Passkeys can't be exercised without a real authenticator, so tests sign in with recovery codes.
+- Requests to `/mcp` in tests must set a `Host` header (`localhost:5173`): the MCP handler rejects requests without one, and test `Request`s don't add it.

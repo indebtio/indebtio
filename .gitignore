@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.cloudflare/
+.wrangler/
+.astro/
+.dev.vars*
+.env*
+!.env.example
+*.log
+.DS_Store
+coverage/
+!.dev.vars.example
