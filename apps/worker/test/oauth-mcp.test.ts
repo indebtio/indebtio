@@ -2,31 +2,7 @@ import { exports, env } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import { base64url } from "../src/crypto.ts";
 import { createUser, regenerateRecoveryCodes } from "../src/db/users.ts";
-
-const BASE = "http://localhost:5173";
-
-/** A minimal cookie jar so requests behave like one browser. */
-class Browser {
-	cookies = new Map<string, string>();
-
-	async fetch(path: string, init: RequestInit = {}): Promise<Response> {
-		const headers = new Headers(init.headers);
-		if (this.cookies.size)
-			headers.set("Cookie", [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "));
-		if (init.method && init.method !== "GET") headers.set("Origin", BASE);
-		const response = await exports.default.fetch(
-			new Request(new URL(path, BASE), { ...init, headers, redirect: "manual" }),
-		);
-		for (const cookie of response.headers.getSetCookie()) {
-			const [pair, ...attributes] = cookie.split(";");
-			const [name, value] = pair.split("=");
-			const expired = attributes.some((a) => /max-age=0/i.test(a.trim()));
-			if (expired || !value) this.cookies.delete(name.trim());
-			else this.cookies.set(name.trim(), value);
-		}
-		return response;
-	}
-}
+import { BASE, Browser } from "./helpers.ts";
 
 async function mcp(token: string, body: unknown): Promise<any> {
 	const response = await exports.default.fetch(
@@ -54,9 +30,13 @@ async function mcp(token: string, body: unknown): Promise<any> {
 	return JSON.parse(json);
 }
 
-it("signs in with a recovery code, connects an MCP client over OAuth and calls tools", async () => {
-	// A user with recovery codes (passkeys need a real authenticator).
-	const user = await createUser(env.DB, "Lars");
+/**
+ * Runs the whole connection flow a real assistant goes through and returns
+ * its access token: client registration, /authorize with PKCE, sign-in with a
+ * recovery code, consent (granting `grant`), and the token exchange.
+ */
+async function connect(name: string, grant: string[]): Promise<string> {
+	const user = await createUser(env.DB, name);
 	const [code] = await regenerateRecoveryCodes(env.DB, user.id);
 
 	// 1. An MCP client registers itself (dynamic client registration).
@@ -121,8 +101,7 @@ it("signs in with a recovery code, connects an MCP client over OAuth and calls t
 		body: new URLSearchParams([
 			["handle", handle],
 			["decision", "approve"],
-			["scope", "read"],
-			["scope", "write"],
+			...grant.map((scope) => ["scope", scope]),
 		]),
 	});
 	expect(approve.status).toBe(302);
@@ -146,8 +125,13 @@ it("signs in with a recovery code, connects an MCP client over OAuth and calls t
 	);
 	expect(tokenResponse.status).toBe(200);
 	const { access_token: token } = (await tokenResponse.json()) as { access_token: string };
+	return token;
+}
 
-	// 6. The client talks MCP with the token.
+it("connects an MCP client over OAuth and calls tools", async () => {
+	const token = await connect("Lars", ["read", "write"]);
+
+	// The client talks MCP with the token.
 	const init = await mcp(token, {
 		jsonrpc: "2.0",
 		id: 1,
@@ -197,6 +181,25 @@ it("signs in with a recovery code, connects an MCP client over OAuth and calls t
 	expect(invalid.result?.isError ?? Boolean(invalid.error)).toBe(true);
 });
 
+it("lets a read-only connection read but not change the account", async () => {
+	const token = await connect("Freja", ["read"]);
+	const read = await mcp(token, {
+		jsonrpc: "2.0",
+		id: 1,
+		method: "tools/call",
+		params: { name: "get_account", arguments: {} },
+	});
+	expect(read.result.structuredContent.displayName).toBe("Freja");
+	const write = await mcp(token, {
+		jsonrpc: "2.0",
+		id: 2,
+		method: "tools/call",
+		params: { name: "update_account", arguments: { homeCurrency: "EUR" } },
+	});
+	expect(write.result.isError).toBe(true);
+	expect(write.result.content[0].text).toContain("read access");
+});
+
 it("rejects MCP requests without a token", async () => {
 	const response = await exports.default.fetch(
 		new Request(`${BASE}/mcp`, { method: "POST", body: "{}" }),
@@ -210,6 +213,36 @@ it("refuses cross-site form posts", async () => {
 		new Request(`${BASE}/auth/logout`, {
 			method: "POST",
 			headers: { Origin: "https://evil.example" },
+		}),
+	);
+	expect(response.status).toBe(403);
+});
+
+it("redirects www to the canonical host", async () => {
+	const response = await exports.default.fetch(
+		new Request("http://www.localhost:5173/login?x=1", { redirect: "manual" }),
+	);
+	expect(response.status).toBe(301);
+	expect(response.headers.get("Location")).toBe("http://localhost:5173/login?x=1");
+});
+
+it("accepts our own form posts even when the browser sends Origin: null", async () => {
+	// Regression: Allow on the consent page was refused because the browser sent "Origin: null".
+	const response = await exports.default.fetch(
+		new Request(`${BASE}/auth/logout`, {
+			method: "POST",
+			redirect: "manual",
+			headers: { Origin: "null", "Sec-Fetch-Site": "same-origin" },
+		}),
+	);
+	expect(response.status).toBe(302);
+});
+
+it("refuses posts the browser marks as cross-site, whatever Origin says", async () => {
+	const response = await exports.default.fetch(
+		new Request(`${BASE}/auth/logout`, {
+			method: "POST",
+			headers: { Origin: BASE, "Sec-Fetch-Site": "cross-site" },
 		}),
 	);
 	expect(response.status).toBe(403);

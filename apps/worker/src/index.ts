@@ -19,7 +19,7 @@ const mcpHandler = createMcpHandler(createServer, {
  * server. Requests to /mcp need a valid token for that resource; everything
  * else (sign-in, consent, account pages) goes to the Hono app.
  */
-export default new OAuthProvider<Env>({
+const provider = new OAuthProvider<Env>({
 	apiRoute: "/mcp",
 	apiHandler: {
 		fetch(request: Request, env: Env, ctx: ExecutionContext) {
@@ -39,3 +39,15 @@ export default new OAuthProvider<Env>({
 	requiredScopes: ["read"],
 	resourceMetadata: { resource: new URL("/mcp", publicUrl).toString() },
 });
+
+export default {
+	fetch(request, env, ctx) {
+		// www.indebt.io (and any other alias) permanently redirects to the canonical host.
+		const url = new URL(request.url);
+		if (url.hostname === `www.${publicUrl.hostname}`) {
+			url.hostname = publicUrl.hostname;
+			return Response.redirect(url.toString(), 301);
+		}
+		return provider.fetch(request, env, ctx);
+	},
+} satisfies ExportedHandler<Env>;

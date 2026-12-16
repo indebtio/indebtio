@@ -22,7 +22,8 @@ export default defineConfig(({ mode }) => {
 			compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
 			entrypoint,
 			observability: { enabled: true },
-			domains: production ? ["indebt.io"] : undefined,
+			// www.indebt.io only redirects to indebt.io (see src/index.ts).
+			domains: production ? ["indebt.io", "www.indebt.io"] : undefined,
 			env: {
 				// All application data, in the EU jurisdiction. Locally a fixed ID lets
 				// `pnpm db:migrate` target the same database that `cf dev` uses.

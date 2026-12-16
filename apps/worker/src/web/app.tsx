@@ -54,7 +54,8 @@ export const app = new Hono<AppEnv>();
 app.use(async (c, next) => {
 	await next();
 	c.header("X-Content-Type-Options", "nosniff");
-	c.header("Referrer-Policy", "no-referrer");
+	// Never leak URLs to other sites; same-origin requests keep a normal Origin header.
+	c.header("Referrer-Policy", "same-origin");
 	c.header("X-Frame-Options", "DENY");
 	c.header(
 		"Content-Security-Policy",
@@ -62,14 +63,18 @@ app.use(async (c, next) => {
 	);
 });
 
-// State-changing requests must come from our own pages. Browsers always send
-// Origin on cross-site POSTs, so a mismatch means a forged form or fetch.
+// State-changing requests must come from our own pages (CSRF protection).
+// Browsers send Sec-Fetch-Site on every request; it is the reliable signal.
+// Origin is only a fallback for clients without it, because a form posted
+// from a page with a strict referrer policy sends "Origin: null".
 app.use(async (c, next) => {
 	if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+		const site = c.req.header("Sec-Fetch-Site");
 		const origin = c.req.header("Origin");
-		if (origin && origin !== new URL(c.env.PUBLIC_URL).origin) {
-			return c.text("Cross-site request refused", 403);
-		}
+		const sameOrigin = site
+			? site === "same-origin" || site === "none"
+			: !origin || origin === new URL(c.env.PUBLIC_URL).origin;
+		if (!sameOrigin) return c.text("Cross-site request refused", 403);
 	}
 	await next();
 });

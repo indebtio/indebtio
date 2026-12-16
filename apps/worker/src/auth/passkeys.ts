@@ -39,13 +39,19 @@ export async function verifyRegistration(
 	expectedChallenge: string,
 ) {
 	const { rpID, origin } = relyingParty(env);
-	const result = await verifyRegistrationResponse({
-		response,
-		expectedChallenge,
-		expectedOrigin: origin,
-		expectedRPID: rpID,
-		requireUserVerification: false,
-	});
+	let result;
+	try {
+		result = await verifyRegistrationResponse({
+			response,
+			expectedChallenge,
+			expectedOrigin: origin,
+			expectedRPID: rpID,
+			requireUserVerification: false,
+		});
+	} catch {
+		// A wrong origin, challenge or malformed response is a refusal, not a server error.
+		return null;
+	}
 	if (!result.verified) return null;
 	return {
 		credential: result.registrationInfo.credential,
@@ -70,18 +76,23 @@ export async function verifyAuthentication(
 	stored: PasskeyCredential,
 ): Promise<number | null> {
 	const { rpID, origin } = relyingParty(env);
-	const result = await verifyAuthenticationResponse({
-		response,
-		expectedChallenge,
-		expectedOrigin: origin,
-		expectedRPID: rpID,
-		requireUserVerification: false,
-		credential: {
-			id: stored.external_id,
-			publicKey: new Uint8Array(stored.public_key),
-			counter: stored.counter,
-			transports: stored.transports ? JSON.parse(stored.transports) : undefined,
-		},
-	});
+	let result;
+	try {
+		result = await verifyAuthenticationResponse({
+			response,
+			expectedChallenge,
+			expectedOrigin: origin,
+			expectedRPID: rpID,
+			requireUserVerification: false,
+			credential: {
+				id: stored.external_id,
+				publicKey: new Uint8Array(stored.public_key),
+				counter: stored.counter,
+				transports: stored.transports ? JSON.parse(stored.transports) : undefined,
+			},
+		});
+	} catch {
+		return null;
+	}
 	return result.verified ? result.authenticationInfo.newCounter : null;
 }
