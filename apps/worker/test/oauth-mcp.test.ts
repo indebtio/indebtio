@@ -1,0 +1,216 @@
+import { exports, env } from "cloudflare:workers";
+import { expect, it } from "vite-plus/test";
+import { base64url } from "../src/crypto.ts";
+import { createUser, regenerateRecoveryCodes } from "../src/db/users.ts";
+
+const BASE = "http://localhost:5173";
+
+/** A minimal cookie jar so requests behave like one browser. */
+class Browser {
+	cookies = new Map<string, string>();
+
+	async fetch(path: string, init: RequestInit = {}): Promise<Response> {
+		const headers = new Headers(init.headers);
+		if (this.cookies.size)
+			headers.set("Cookie", [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; "));
+		if (init.method && init.method !== "GET") headers.set("Origin", BASE);
+		const response = await exports.default.fetch(
+			new Request(new URL(path, BASE), { ...init, headers, redirect: "manual" }),
+		);
+		for (const cookie of response.headers.getSetCookie()) {
+			const [pair, ...attributes] = cookie.split(";");
+			const [name, value] = pair.split("=");
+			const expired = attributes.some((a) => /max-age=0/i.test(a.trim()));
+			if (expired || !value) this.cookies.delete(name.trim());
+			else this.cookies.set(name.trim(), value);
+		}
+		return response;
+	}
+}
+
+async function mcp(token: string, body: unknown): Promise<any> {
+	const response = await exports.default.fetch(
+		new Request(`${BASE}/mcp`, {
+			method: "POST",
+			headers: {
+				Host: "localhost:5173",
+				Authorization: `Bearer ${token}`,
+				"Content-Type": "application/json",
+				Accept: "application/json, text/event-stream",
+				"MCP-Protocol-Version": "2025-06-18",
+			},
+			body: JSON.stringify(body),
+		}),
+	);
+	const text = await response.text();
+	expect(response.status, text + JSON.stringify([...response.headers])).toBe(200);
+	// Responses may be plain JSON or a single server-sent event.
+	const json = text.startsWith("{")
+		? text
+		: text
+				.split("\n")
+				.find((line) => line.startsWith("data: "))!
+				.slice(6);
+	return JSON.parse(json);
+}
+
+it("signs in with a recovery code, connects an MCP client over OAuth and calls tools", async () => {
+	// A user with recovery codes (passkeys need a real authenticator).
+	const user = await createUser(env.DB, "Lars");
+	const [code] = await regenerateRecoveryCodes(env.DB, user.id);
+
+	// 1. An MCP client registers itself (dynamic client registration).
+	const registration = await exports.default.fetch(
+		new Request(`${BASE}/oauth/register`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				client_name: "Test Assistant",
+				redirect_uris: ["https://assistant.example/callback"],
+				token_endpoint_auth_method: "none",
+			}),
+		}),
+	);
+	expect(registration.status).toBe(201);
+	const { client_id: clientId } = (await registration.json()) as { client_id: string };
+
+	// 2. It sends the user to /authorize with PKCE.
+	const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+	const challenge = base64url(
+		new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
+	);
+	const authorizeUrl = `/authorize?${new URLSearchParams({
+		response_type: "code",
+		client_id: clientId,
+		redirect_uri: "https://assistant.example/callback",
+		scope: "read write",
+		state: "xyz",
+		code_challenge: challenge,
+		code_challenge_method: "S256",
+		resource: `${BASE}/mcp`,
+	}).toString()}`;
+
+	const browser = new Browser();
+	const toLogin = await browser.fetch(authorizeUrl);
+	expect(toLogin.status).toBe(302);
+	expect(toLogin.headers.get("Location")).toMatch(/^\/login\?next=/);
+
+	// 3. The user signs in with a recovery code, which can only be used once.
+	const signIn = await browser.fetch("/auth/recovery", {
+		method: "POST",
+		body: new URLSearchParams({ code: code!.toLowerCase(), next: authorizeUrl }),
+	});
+	expect(signIn.headers.get("Location")).toBe("/account?recovered=1");
+	const reused = await new Browser().fetch("/auth/recovery", {
+		method: "POST",
+		body: new URLSearchParams({ code: code! }),
+	});
+	expect(reused.headers.get("Location")).toMatch(/^\/login\?.*error=/);
+
+	// 4. The consent page names the client and where the tokens go.
+	const consent = await browser.fetch(authorizeUrl);
+	expect(consent.status).toBe(200);
+	const html = await consent.text();
+	expect(html).toContain("Test Assistant");
+	expect(html).toContain("assistant.example");
+	const handle = html.match(/name="handle" value="([^"]+)"/)![1]!;
+
+	// 5. The user allows access; the client gets a code, then tokens.
+	const approve = await browser.fetch("/authorize", {
+		method: "POST",
+		body: new URLSearchParams([
+			["handle", handle],
+			["decision", "approve"],
+			["scope", "read"],
+			["scope", "write"],
+		]),
+	});
+	expect(approve.status).toBe(302);
+	const redirect = new URL(approve.headers.get("Location")!);
+	expect(redirect.origin + redirect.pathname).toBe("https://assistant.example/callback");
+	expect(redirect.searchParams.get("state")).toBe("xyz");
+
+	const tokenResponse = await exports.default.fetch(
+		new Request(`${BASE}/oauth/token`, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({
+				grant_type: "authorization_code",
+				code: redirect.searchParams.get("code")!,
+				redirect_uri: "https://assistant.example/callback",
+				client_id: clientId,
+				code_verifier: verifier,
+				resource: `${BASE}/mcp`,
+			}),
+		}),
+	);
+	expect(tokenResponse.status).toBe(200);
+	const { access_token: token } = (await tokenResponse.json()) as { access_token: string };
+
+	// 6. The client talks MCP with the token.
+	const init = await mcp(token, {
+		jsonrpc: "2.0",
+		id: 1,
+		method: "initialize",
+		params: {
+			protocolVersion: "2025-06-18",
+			capabilities: {},
+			clientInfo: { name: "test", version: "1" },
+		},
+	});
+	expect(init.result.serverInfo.name).toBe("Indebtio");
+
+	const tools = await mcp(token, { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+	expect(tools.result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
+		"get_account",
+		"update_account",
+	]);
+
+	const updated = await mcp(token, {
+		jsonrpc: "2.0",
+		id: 3,
+		method: "tools/call",
+		params: {
+			name: "update_account",
+			arguments: {
+				homeCurrency: "dkk",
+				country: "dk",
+				timezone: "Europe/Copenhagen",
+				locale: "da-DK",
+			},
+		},
+	});
+	expect(updated.result.structuredContent).toMatchObject({
+		displayName: "Lars",
+		homeCurrency: "DKK",
+		country: "DK",
+		timezone: "Europe/Copenhagen",
+		onboardingComplete: true,
+	});
+
+	const invalid = await mcp(token, {
+		jsonrpc: "2.0",
+		id: 4,
+		method: "tools/call",
+		params: { name: "update_account", arguments: { homeCurrency: "XYZ" } },
+	});
+	expect(invalid.result?.isError ?? Boolean(invalid.error)).toBe(true);
+});
+
+it("rejects MCP requests without a token", async () => {
+	const response = await exports.default.fetch(
+		new Request(`${BASE}/mcp`, { method: "POST", body: "{}" }),
+	);
+	expect(response.status).toBe(401);
+	expect(response.headers.get("WWW-Authenticate")).toContain("resource_metadata=");
+});
+
+it("refuses cross-site form posts", async () => {
+	const response = await exports.default.fetch(
+		new Request(`${BASE}/auth/logout`, {
+			method: "POST",
+			headers: { Origin: "https://evil.example" },
+		}),
+	);
+	expect(response.status).toBe(403);
+});

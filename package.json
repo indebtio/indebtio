@@ -1,0 +1,16 @@
+{
+	"name": "indebtio-monorepo",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"packageManager": "pnpm@12.29.0",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"setup": "pnpm install && node scripts/setup.mjs",
+		"dev": "pnpm --filter @indebtio/worker dev",
+		"test": "pnpm -r --if-present test",
+		"check": "pnpm -r --if-present check",
+		"inspector": "pnpm dlx @modelcontextprotocol/inspector"
+	}
+}

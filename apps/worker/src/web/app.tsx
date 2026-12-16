@@ -1,0 +1,364 @@
+/** @jsxImportSource hono/jsx */
+import {
+	AuthorizationError,
+	CimdFetchError,
+	type OAuthHelpers,
+} from "@cloudflare/workers-oauth-provider";
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
+import { Hono, type Context } from "hono";
+import { googleAuthorizeUrl, googleEnabled, googleIdentity } from "../auth/google.ts";
+import {
+	authenticationOptions,
+	registrationOptions,
+	verifyAuthentication,
+	verifyRegistration,
+} from "../auth/passkeys.ts";
+import {
+	endSession,
+	safeNext,
+	sessionUserId,
+	setFlow,
+	startSession,
+	takeFlow,
+} from "../auth/session.ts";
+import { randomId } from "../crypto.ts";
+import {
+	addGoogle,
+	addPasskey,
+	countUnusedRecoveryCodes,
+	createUser,
+	findGoogleUser,
+	findPasskey,
+	getUser,
+	listPasskeyIds,
+	regenerateRecoveryCodes,
+	touchPasskey,
+	useRecoveryCode,
+} from "../db/users.ts";
+import {
+	AccountPage,
+	ConsentPage,
+	ErrorPage,
+	HomePage,
+	LoginPage,
+	RecoveryCodes,
+} from "./pages.tsx";
+
+type AppEnv = { Bindings: Env & { OAUTH_PROVIDER: OAuthHelpers } };
+type Ctx = Context<AppEnv>;
+
+export const app = new Hono<AppEnv>();
+
+// Security headers for every page this app renders. The consent page also gets
+// the anti-framing headers from beginConsent().
+app.use(async (c, next) => {
+	await next();
+	c.header("X-Content-Type-Options", "nosniff");
+	c.header("Referrer-Policy", "no-referrer");
+	c.header("X-Frame-Options", "DENY");
+	c.header(
+		"Content-Security-Policy",
+		"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+	);
+});
+
+// State-changing requests must come from our own pages. Browsers always send
+// Origin on cross-site POSTs, so a mismatch means a forged form or fetch.
+app.use(async (c, next) => {
+	if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+		const origin = c.req.header("Origin");
+		if (origin && origin !== new URL(c.env.PUBLIC_URL).origin) {
+			return c.text("Cross-site request refused", 403);
+		}
+	}
+	await next();
+});
+
+// Brute-force protection on every sign-in endpoint, keyed by client IP.
+app.use("/auth/*", async (c, next) => {
+	const ip = c.req.header("CF-Connecting-IP") ?? "local";
+	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: ip });
+	if (!success) return c.text("Too many attempts. Wait a minute and try again.", 429);
+	await next();
+});
+
+/** A text field from a submitted form, or "" if it is missing or a file. */
+function field(form: FormData, name: string): string {
+	const value = form.get(name);
+	return typeof value === "string" ? value : "";
+}
+
+async function currentUser(c: Ctx) {
+	const id = await sessionUserId(c);
+	return id ? getUser(c.env.DB, id) : null;
+}
+
+app.get("/", (c) => c.html(<HomePage />));
+app.get("/health", (c) => c.json({ ok: true }));
+
+// ---------------------------------------------------------------------------
+// Sign-in pages
+// ---------------------------------------------------------------------------
+
+app.get("/login", (c) =>
+	c.html(
+		<LoginPage
+			next={safeNext(c.req.query("next"))}
+			google={googleEnabled(c.env)}
+			error={c.req.query("error")}
+		/>,
+	),
+);
+
+app.get("/account", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account");
+	const [passkeys, codesLeft, google] = await Promise.all([
+		listPasskeyIds(c.env.DB, user.id),
+		countUnusedRecoveryCodes(c.env.DB, user.id),
+		c.env.DB.prepare("SELECT 1 FROM credentials WHERE type = 'google' AND user_id = ?")
+			.bind(user.id)
+			.first(),
+	]);
+	const notice =
+		c.req.query("recovered") === "1"
+			? "You signed in with a recovery code. Add a passkey on this device so you don't run out."
+			: undefined;
+	return c.html(
+		<AccountPage
+			user={user}
+			passkeys={passkeys.length}
+			recoveryCodesLeft={codesLeft}
+			google={Boolean(google)}
+			notice={notice}
+		/>,
+	);
+});
+
+app.post("/account/recovery-codes", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account");
+	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
+	return c.html(<RecoveryCodes codes={codes} next="/account" heading="Your new recovery codes" />);
+});
+
+app.post("/auth/logout", (c) => {
+	endSession(c);
+	return c.redirect("/login");
+});
+
+// ---------------------------------------------------------------------------
+// Passkeys (JSON endpoints driven by /js/auth.js)
+// ---------------------------------------------------------------------------
+
+type RegisterFlow = { challenge: string; userId: string; displayName: string; next: string };
+type LoginFlow = { challenge: string; next: string };
+type AddFlow = { challenge: string; userId: string };
+
+app.post("/auth/passkey/register/options", async (c) => {
+	const body = await c.req.json<{ displayName?: string; next?: string }>();
+	const displayName = body.displayName?.trim().slice(0, 60);
+	if (!displayName) return c.json({ error: "Enter your first name." }, 400);
+	const userId = randomId();
+	const options = await registrationOptions(c.env, { webauthnId: userId, name: displayName });
+	await setFlow<RegisterFlow>(c, "register", {
+		challenge: options.challenge,
+		userId,
+		displayName,
+		next: safeNext(body.next),
+	});
+	return c.json(options);
+});
+
+app.post("/auth/passkey/register/verify", async (c) => {
+	const flow = await takeFlow<RegisterFlow>(c, "register");
+	if (!flow) return c.json({ error: "This sign-up expired. Try again." }, 400);
+	const verified = await verifyRegistration(
+		c.env,
+		await c.req.json<RegistrationResponseJSON>(),
+		flow.challenge,
+	);
+	if (!verified) return c.json({ error: "The passkey could not be verified." }, 400);
+	const user = await createUser(c.env.DB, flow.displayName, flow.userId);
+	await addPasskey(c.env.DB, user.id, verified.credential, verified.label);
+	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
+	await startSession(c, user.id);
+	return c.json({ codes, next: flow.next });
+});
+
+app.post("/auth/passkey/login/options", async (c) => {
+	const body = await c.req.json<{ next?: string }>();
+	const options = await authenticationOptions(c.env);
+	await setFlow<LoginFlow>(c, "login", { challenge: options.challenge, next: safeNext(body.next) });
+	return c.json(options);
+});
+
+app.post("/auth/passkey/login/verify", async (c) => {
+	const flow = await takeFlow<LoginFlow>(c, "login");
+	if (!flow) return c.json({ error: "This sign-in expired. Try again." }, 400);
+	const response = await c.req.json<AuthenticationResponseJSON>();
+	const stored = await findPasskey(c.env.DB, response.id);
+	if (!stored) return c.json({ error: "This passkey isn't registered with Indebtio." }, 400);
+	const counter = await verifyAuthentication(c.env, response, flow.challenge, stored);
+	if (counter === null) return c.json({ error: "The passkey could not be verified." }, 400);
+	await touchPasskey(c.env.DB, stored.id, counter);
+	await startSession(c, stored.user_id);
+	return c.json({ next: flow.next });
+});
+
+app.post("/auth/passkey/add/options", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.json({ error: "Sign in first." }, 401);
+	const existing = await listPasskeyIds(c.env.DB, user.id);
+	const options = await registrationOptions(
+		c.env,
+		{ webauthnId: user.id, name: user.display_name },
+		existing,
+	);
+	await setFlow<AddFlow>(c, "add", { challenge: options.challenge, userId: user.id });
+	return c.json(options);
+});
+
+app.post("/auth/passkey/add/verify", async (c) => {
+	const flow = await takeFlow<AddFlow>(c, "add");
+	const userId = await sessionUserId(c);
+	if (!flow || flow.userId !== userId)
+		return c.json({ error: "This request expired. Try again." }, 400);
+	const verified = await verifyRegistration(
+		c.env,
+		await c.req.json<RegistrationResponseJSON>(),
+		flow.challenge,
+	);
+	if (!verified) return c.json({ error: "The passkey could not be verified." }, 400);
+	await addPasskey(c.env.DB, userId, verified.credential, verified.label);
+	return c.json({ next: "/account" });
+});
+
+// ---------------------------------------------------------------------------
+// Recovery codes
+// ---------------------------------------------------------------------------
+
+app.post("/auth/recovery", async (c) => {
+	const form = await c.req.formData();
+	const next = safeNext(field(form, "next"));
+	const userId = await useRecoveryCode(c.env.DB, field(form, "code"));
+	if (!userId) {
+		return c.redirect(
+			`/login?next=${encodeURIComponent(next)}&error=${encodeURIComponent("That recovery code isn't valid or was already used.")}`,
+		);
+	}
+	await startSession(c, userId);
+	return c.redirect("/account?recovered=1");
+});
+
+// ---------------------------------------------------------------------------
+// Google
+// ---------------------------------------------------------------------------
+
+type GoogleFlow = { state: string; verifier: string; next: string };
+
+app.get("/auth/google/start", async (c) => {
+	if (!googleEnabled(c.env)) return c.notFound();
+	const { url, state, verifier } = await googleAuthorizeUrl(c.env);
+	await setFlow<GoogleFlow>(c, "google", { state, verifier, next: safeNext(c.req.query("next")) });
+	return c.redirect(url);
+});
+
+app.get("/auth/google/callback", async (c) => {
+	const flow = await takeFlow<GoogleFlow>(c, "google");
+	const code = c.req.query("code");
+	if (!flow || !code || c.req.query("state") !== flow.state) {
+		return c.redirect(
+			`/login?error=${encodeURIComponent("Google sign-in didn't complete. Try again.")}`,
+		);
+	}
+	const identity = await googleIdentity(c.env, code, flow.verifier);
+	const existing = await findGoogleUser(c.env.DB, identity.sub);
+	if (existing) {
+		await startSession(c, existing);
+		return c.redirect(flow.next);
+	}
+	const user = await createUser(c.env.DB, identity.name);
+	await addGoogle(c.env.DB, user.id, identity.sub);
+	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
+	await startSession(c, user.id);
+	return c.html(<RecoveryCodes codes={codes} next={flow.next} heading="Welcome to Indebtio" />);
+});
+
+// ---------------------------------------------------------------------------
+// OAuth authorization for MCP clients: sign in, then per-client consent.
+// ---------------------------------------------------------------------------
+
+function authorizeError(c: Ctx, error: unknown) {
+	if (error instanceof AuthorizationError && error.redirectTo) return c.redirect(error.redirectTo);
+	if (error instanceof AuthorizationError || error instanceof CimdFetchError) {
+		const message =
+			error instanceof AuthorizationError
+				? error.description
+				: "The app asking for access could not be verified.";
+		return c.html(<ErrorPage message={message ?? "The request was not valid."} />, 400);
+	}
+	throw error;
+}
+
+app.get("/authorize", async (c) => {
+	try {
+		const oauth = c.env.OAUTH_PROVIDER;
+		const authRequest = await oauth.parseAuthRequest(c.req.raw);
+		const user = await currentUser(c);
+		if (!user) {
+			const here = new URL(c.req.url);
+			return c.redirect(`/login?next=${encodeURIComponent(here.pathname + here.search)}`);
+		}
+		const remember = { secret: c.env.CONSENT_SECRET, subject: user.id };
+		if (await oauth.isConsentRemembered(c.req.raw, authRequest, remember)) {
+			const { redirectTo } = await oauth.completeAuthorization({
+				request: authRequest,
+				userId: user.id,
+				metadata: {},
+				scope: authRequest.scope,
+				props: { userId: user.id },
+			});
+			return c.redirect(redirectTo);
+		}
+		const details = await oauth.describeConsent(authRequest);
+		const consent = await oauth.beginConsent(authRequest);
+		const response = await c.html(
+			<ConsentPage details={details} handle={consent.handle} user={user} />,
+		);
+		consent.headers.forEach((value, key) => response.headers.append(key, value));
+		return response;
+	} catch (error) {
+		return authorizeError(c, error);
+	}
+});
+
+app.post("/authorize", async (c) => {
+	try {
+		const oauth = c.env.OAUTH_PROVIDER;
+		const user = await currentUser(c);
+		if (!user)
+			return c.html(<ErrorPage message="You were signed out. Start connecting again." />, 401);
+		const form = await c.req.formData();
+		const handle = field(form, "handle");
+		if (form.get("decision") !== "approve") {
+			const denied = await oauth.denyConsent(c.req.raw, handle);
+			return new Response(null, { status: 302, headers: denied.headers });
+		}
+		const approved = await oauth.approveConsent(c.req.raw, handle, {
+			scope: form.getAll("scope").filter((value) => typeof value === "string"),
+			remember: { secret: c.env.CONSENT_SECRET, subject: user.id },
+		});
+		const { redirectTo } = await oauth.completeAuthorization({
+			request: approved.request,
+			userId: user.id,
+			metadata: {},
+			scope: approved.request.scope,
+			props: { userId: user.id },
+		});
+		approved.headers.set("Location", redirectTo);
+		return new Response(null, { status: 302, headers: approved.headers });
+	} catch (error) {
+		return authorizeError(c, error);
+	}
+});

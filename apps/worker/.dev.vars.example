@@ -1,0 +1,5 @@
+# Copy to .dev.vars (pnpm setup does this for you with random values).
+SESSION_SECRET=replace-with-32-or-more-random-characters
+CONSENT_SECRET=replace-with-32-or-more-random-characters
+# Optional: leave empty to hide "Continue with Google".
+GOOGLE_CLIENT_SECRET=
