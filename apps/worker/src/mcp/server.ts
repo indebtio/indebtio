@@ -16,6 +16,17 @@ function userId(): string {
 	return props.userId;
 }
 
+type ToolContext = { http?: { authInfo?: { scopes?: string[] } } };
+
+/** Tools that change data need the "write" scope; the user may have granted only "read". */
+function requireWrite(context: ToolContext): void {
+	if (!context.http?.authInfo?.scopes?.includes("write")) {
+		throw new Error(
+			'This assistant was only given read access. Reconnect Indebtio and allow "Create and change" to make changes.',
+		);
+	}
+}
+
 function accountView(user: User) {
 	return {
 		displayName: user.display_name,
@@ -106,7 +117,8 @@ export function createServer(): McpServer {
 			}),
 			annotations: { readOnlyHint: false, idempotentHint: true },
 		},
-		async (input) => {
+		async (input, context: ToolContext) => {
+			requireWrite(context);
 			const user = await updateUser(env.DB, userId(), {
 				display_name: input.displayName,
 				home_currency: input.homeCurrency,

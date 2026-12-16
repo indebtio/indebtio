@@ -34,7 +34,7 @@ function Layout(props: { title: string; children: Child }) {
 				<meta charset="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
 				<meta name="robots" content="noindex" />
-				<meta name="referrer" content="no-referrer" />
+				<meta name="referrer" content="same-origin" />
 				<title>{`${props.title} · Indebtio`}</title>
 				<style dangerouslySetInnerHTML={{ __html: styles }} />
 				<script src="/js/auth.js" defer />
