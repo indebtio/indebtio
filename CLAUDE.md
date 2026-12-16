@@ -22,6 +22,7 @@ pnpm dev        # cf dev on http://localhost:5173
 pnpm test       # Vitest inside the Workers runtime
 pnpm check      # cf workers types + type-aware lint + format check (vp check)
 pnpm inspector  # MCP Inspector, point it at http://localhost:5173/mcp
+pnpm brand      # copy packages/brand (CSS, fonts) into apps/worker/public/brand; pnpm check fails if stale
 ```
 
 Inside `apps/worker`:
@@ -51,9 +52,15 @@ pnpm db:migrate:production   # apply new migrations first
 cf deploy                     # build and deploy (mode "production")
 ```
 
-Pushes to `main` deploy automatically: the `deploy` job in `.github/workflows/ci.yml` runs the production migrations, then `cf deploy`, using the repo secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`. A plain `cf deploy` keeps the secrets already stored.
+Pushes to `main` deploy automatically: the `deploy` job in `.github/workflows/ci.yml` runs the production migrations, then `cf deploy` for both the worker and `apps/site`, using the repo secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`. A plain `cf deploy` keeps the secrets already stored.
 
 Production secrets (`SESSION_SECRET`, `CONSENT_SECRET`, `GOOGLE_CLIENT_SECRET`) are stored in Cloudflare and are not kept anywhere in the repo. Set or rotate them with `cf deploy --secrets-file <file>` or `cf workers secrets update`. Rotating `SESSION_SECRET` signs everyone out.
+
+## Workspace layout
+
+- `apps/worker`: the app at indebt.io (everything below).
+- `apps/site`: the landing page at indebtio.com. Astro, fully prerendered, deployed as Worker `indebtio-site` with `cf deploy` from `apps/site` (`pnpm dev` there runs on :4321).
+- `packages/brand`: design tokens, IBM Plex fonts and shared components (`brand.css`). The site imports it directly; the worker serves a copy from `public/brand/`. Design rules are in `DESIGN.md`, product facts in `PRODUCT.md` (both used by the Impeccable design plugin).
 
 ## Architecture (apps/worker)
 

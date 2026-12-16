@@ -1,0 +1,62 @@
+---
+import "@indebtio/brand/brand.css";
+import "../styles/site.css";
+import sansLatin from "@indebtio/brand/fonts/ibm-plex-sans-latin-400-normal.woff2?url";
+import monoLatin from "@indebtio/brand/fonts/ibm-plex-mono-latin-400-normal.woff2?url";
+
+interface Props {
+	title: string;
+	description: string;
+}
+
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonical} />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="preload" href={sansLatin} as="font" type="font/woff2" crossorigin />
+		<link rel="preload" href={monoLatin} as="font" type="font/woff2" crossorigin />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:type" content="website" />
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)" />
+	</head>
+	<body>
+		<a class="skip" href="#main">Skip to content</a>
+		<header class="site-header">
+			<div class="wrap header-row">
+				<a class="wordmark" href="/" aria-label="Indebtio home">indebtio</a>
+				<nav aria-label="Main">
+					<a href="#how">How it works</a>
+					<a href="#connect">Connect</a>
+					<a href="https://github.com/indebtio/indebtio">GitHub</a>
+				</nav>
+			</div>
+		</header>
+		<main id="main">
+			<slot />
+		</main>
+		<footer class="site-footer">
+			<div class="wrap footer-row">
+				<p>
+					Indebtio keeps records. It doesn't collect debts, handle money or give legal advice.
+				</p>
+				<p class="footer-links">
+					<a href="https://github.com/indebtio/indebtio">Source (AGPL-3.0)</a>
+					<a href="https://github.com/indebtio/indebtio/blob/main/SECURITY.md">Security</a>
+					<a href="mailto:conduct@indebt.io">conduct@indebt.io</a>
+				</p>
+			</div>
+		</footer>
+	</body>
+</html>

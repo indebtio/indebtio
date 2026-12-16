@@ -1,0 +1,234 @@
+/* indebt.io pages: sign-in, consent, account. Tokens come from /brand/brand.css. */
+
+body {
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+	min-height: 100dvh;
+}
+
+.app-header,
+.app-footer,
+.page {
+	width: 100%;
+	max-width: 480px;
+	margin-inline: auto;
+	padding-inline: var(--space-5);
+}
+
+.app-header {
+	padding-block: var(--space-5);
+}
+
+.wordmark {
+	font: 500 var(--step-1) / 1 var(--mono);
+	text-decoration: none;
+}
+
+.wordmark::after {
+	content: "";
+	display: inline-block;
+	width: 0.55em;
+	height: 2px;
+	margin-left: 2px;
+	background: var(--signal);
+	vertical-align: -0.1em;
+}
+
+.page {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+	padding-block: var(--space-7) var(--space-8);
+}
+
+.page > h1 {
+	font-size: var(--step-3);
+	letter-spacing: -0.02em;
+}
+
+.page > .lede {
+	margin-top: calc(var(--space-3) * -1);
+	color: var(--ink-2);
+}
+
+.app-footer {
+	padding-block: var(--space-5) var(--space-6);
+	font-size: var(--step--2);
+	color: var(--ink-2);
+}
+
+/* Sections are separated by a hairline and space, never boxed. */
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	padding-top: var(--space-5);
+	border-top: 1px solid var(--rule);
+}
+
+.section > h2 {
+	font-size: var(--step-1);
+	line-height: 1.3;
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.wide {
+	width: 100%;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+}
+
+.actions.split > * {
+	flex: 1;
+}
+
+.field label {
+	display: block;
+	margin-bottom: var(--space-2);
+	font-size: var(--step--1);
+	font-weight: 500;
+}
+
+.hint {
+	margin-top: var(--space-2);
+	font-size: var(--step--1);
+	color: var(--ink-2);
+}
+
+.section > .hint,
+.page > .hint {
+	margin-top: calc(var(--space-2) * -1);
+}
+
+details > summary {
+	display: block;
+	list-style: none;
+	cursor: pointer;
+	font-weight: 500;
+	text-decoration: underline;
+	text-decoration-color: var(--rule-strong);
+	text-underline-offset: 0.2em;
+}
+
+details > summary::-webkit-details-marker {
+	display: none;
+}
+
+details[open] > summary {
+	margin-bottom: var(--space-2);
+}
+
+.address {
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--rule-strong);
+	border-radius: var(--radius);
+	font-size: var(--step-0);
+	user-select: all;
+}
+
+/* Notices: a full hairline box, never a coloured side bar. */
+.notice {
+	display: grid;
+	gap: var(--space-1);
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--rule-strong);
+	border-radius: var(--radius);
+	font-size: var(--step--1);
+}
+
+.notice.warn {
+	border-color: var(--ink);
+}
+
+.notice.error {
+	border-color: var(--danger);
+	color: var(--danger);
+}
+
+.notice[hidden] {
+	display: none;
+}
+
+.ledger-list {
+	display: grid;
+	gap: var(--space-2);
+	font-size: var(--step--1);
+}
+
+.ledger-list .ledger {
+	margin: 0;
+}
+
+/* Consent scopes */
+.scopes {
+	margin: 0 0 var(--space-5);
+	padding: 0;
+	border: 0;
+}
+
+.scopes legend {
+	padding: 0;
+	margin-bottom: var(--space-2);
+	font-size: var(--step--1);
+	font-weight: 500;
+}
+
+.check {
+	display: flex;
+	gap: var(--space-3);
+	align-items: flex-start;
+	padding-block: var(--space-3);
+	border-bottom: 1px solid var(--rule);
+	cursor: pointer;
+}
+
+.check:first-of-type {
+	border-top: 1px solid var(--rule);
+}
+
+.check input {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	margin: 3px 0 0;
+	accent-color: var(--ink);
+}
+
+/* Recovery codes */
+.codes {
+	margin: 0;
+	padding: var(--space-4) var(--space-4) var(--space-4) var(--space-7);
+	border: 1px solid var(--rule-strong);
+	border-radius: var(--radius);
+	font: 500 var(--step-0) / 1.9 var(--mono);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.04em;
+	columns: 2 12ch;
+	column-gap: var(--space-7);
+}
+
+.codes li::marker {
+	color: var(--ink-2);
+	font-weight: 400;
+}
+
+@media (max-width: 380px) {
+	.codes {
+		columns: 1;
+	}
+}
+
+.ledger.low > .ledger-amount {
+	color: var(--danger);
+}

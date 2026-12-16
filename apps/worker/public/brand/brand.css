@@ -1,0 +1,274 @@
+/*
+ * Indebtio brand: tokens, type and the few shared components.
+ * Used by indebtio.com (apps/site) and indebt.io (apps/worker, copied to public/brand/).
+ * See DESIGN.md for the reasoning.
+ */
+@import "./fonts.css";
+
+:root {
+	color-scheme: light dark;
+	--paper: #ffffff;
+	--ink: #111113;
+	--ink-2: #5b5b63;
+	--rule: #e4e4e7;
+	--rule-strong: #c9c9cf;
+	--tint: #f6f6f7;
+	--signal: #c2410c;
+	--signal-ink: #ffffff;
+	--ok: #1f7a4d;
+	--danger: #b42318;
+
+	--sans: "IBM Plex Sans", system-ui, sans-serif;
+	--mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+
+	--step--2: 0.8125rem;
+	--step--1: 0.875rem;
+	--step-0: 1rem;
+	--step-1: 1.125rem;
+	--step-2: 1.375rem;
+	--step-3: 2rem;
+	--step-4: clamp(2.25rem, 1.6rem + 2.6vw, 3.25rem);
+
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 24px;
+	--space-6: 32px;
+	--space-7: 48px;
+	--space-8: 64px;
+	--space-9: 96px;
+
+	--radius: 6px;
+	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--paper: #0f0f10;
+		--ink: #ececee;
+		--ink-2: #a0a0a8;
+		--rule: #26262a;
+		--rule-strong: #3a3a40;
+		--tint: #17171a;
+		--signal: #ff7a33;
+		--signal-ink: #160a03;
+		--ok: #4cc38a;
+		--danger: #ff8a7a;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font: 400 var(--step-0) / 1.6 var(--sans);
+	font-kerning: normal;
+	-webkit-font-smoothing: antialiased;
+}
+
+::selection {
+	background: var(--ink);
+	color: var(--paper);
+}
+
+h1,
+h2,
+h3 {
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+	margin: 0;
+}
+
+p {
+	margin: 0;
+	text-wrap: pretty;
+}
+
+a {
+	color: inherit;
+	text-decoration-line: underline;
+	text-decoration-thickness: 1px;
+	text-decoration-color: var(--rule-strong);
+	text-underline-offset: 0.2em;
+}
+
+a:hover {
+	transition: text-decoration-color 120ms ease-out;
+	text-decoration-color: currentColor;
+}
+
+code,
+kbd,
+samp,
+pre {
+	font-family: var(--mono);
+	font-size: 0.9em;
+}
+
+:focus-visible {
+	outline: 2px solid var(--signal);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+.mono {
+	font-family: var(--mono);
+}
+
+.num {
+	font-family: var(--mono);
+	font-variant-numeric: tabular-nums;
+}
+
+.quiet {
+	color: var(--ink-2);
+}
+
+/* Buttons: ink by default, signal for the one action that matters most. */
+.button,
+button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	min-height: 44px;
+	padding: 0 var(--space-5);
+	border: 1px solid var(--ink);
+	border-radius: var(--radius);
+	background: var(--ink);
+	color: var(--paper);
+	font: 500 var(--step-0) / 1 var(--sans);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.button:hover,
+button:hover {
+	/* Transitions live on :hover only, so nothing animates while the page loads. */
+	transition:
+		background-color 120ms ease-out,
+		border-color 120ms ease-out;
+	background: color-mix(in oklab, var(--ink) 86%, var(--paper));
+}
+
+.button.primary,
+button.primary {
+	background: var(--signal);
+	border-color: var(--signal);
+	color: var(--signal-ink);
+}
+
+.button.primary:hover,
+button.primary:hover {
+	background: color-mix(in oklab, var(--signal) 88%, var(--ink));
+}
+
+.button.secondary,
+button.secondary {
+	background: transparent;
+	border-color: var(--rule-strong);
+	color: var(--ink);
+}
+
+.button.secondary:hover,
+button.secondary:hover {
+	border-color: var(--ink);
+	background: transparent;
+}
+
+button:disabled,
+button[aria-busy="true"] {
+	opacity: 0.55;
+	cursor: progress;
+}
+
+/* Text inputs. */
+.input {
+	display: block;
+	width: 100%;
+	min-height: 44px;
+	padding: 0 var(--space-3);
+	border: 1px solid var(--rule-strong);
+	border-radius: var(--radius);
+	background: var(--paper);
+	color: var(--ink);
+	font: 400 var(--step-0) / 1 var(--sans);
+	caret-color: var(--signal);
+}
+
+.input:focus-visible {
+	outline-offset: 0;
+	border-color: var(--ink);
+}
+
+.input.mono {
+	font-family: var(--mono);
+	letter-spacing: 0.04em;
+}
+
+/*
+ * The ledger line: a name, a dotted leader and a right-aligned amount.
+ * <p class="ledger"><span class="ledger-name">Lars</span><span class="ledger-amount">2.000,00 DKK</span></p>
+ */
+.ledger {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-2);
+	font-family: var(--mono);
+	font-variant-numeric: tabular-nums;
+}
+
+.ledger::after {
+	content: "";
+	order: 1;
+	flex: 1;
+	min-width: var(--space-5);
+	border-bottom: 2px dotted var(--rule-strong);
+	transform: translateY(-0.3em);
+}
+
+.ledger > .ledger-name {
+	order: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ledger > .ledger-amount {
+	order: 2;
+	white-space: nowrap;
+	text-align: right;
+}
+
+.ledger.owed > .ledger-amount {
+	color: var(--signal);
+}
+
+.ledger.settled > .ledger-amount {
+	color: var(--ink-2);
+	text-decoration: line-through;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+	}
+}

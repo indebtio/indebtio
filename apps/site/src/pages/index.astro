@@ -1,0 +1,261 @@
+---
+import Base from "../layouts/Base.astro";
+import CopyField from "../components/CopyField.astro";
+
+const MCP_URL = "https://indebt.io/mcp";
+---
+
+<Base
+	title="Indebtio: your AI keeps track of who owes what"
+	description="Lent a friend money? Tell your AI assistant. Indebtio keeps the record, reminds you when to nudge, and gives the other person a calm page to settle up. Free and open source."
+>
+	<section class="hero wrap" aria-labelledby="hero-title">
+		<h1 id="hero-title">Lent someone money?<br />Your AI keeps track.</h1>
+		<p class="lede">
+			Tell your assistant who owes what. Indebtio keeps the record, reminds you when a friendly
+			nudge is due, and gives the other person a calm page to settle up.
+		</p>
+		<div class="hero-action">
+			<CopyField id="hero-url" label="Add this address to your AI assistant" value={MCP_URL} />
+			<p class="hero-help">
+				Works with Claude, ChatGPT, Cursor and any app that supports MCP connectors. <a
+					href="#connect">Step-by-step setup</a
+				>
+			</p>
+		</div>
+		<p class="status">
+			<span class="status-dot" aria-hidden="true"></span>
+			Early preview. Connecting and signing in work today; recording debts and reminders come in the
+			next release.
+		</p>
+	</section>
+
+	<section class="demo wrap" aria-label="Example conversation">
+		<figure class="transcript">
+			<figcaption>
+				<span>Example conversation</span>
+				<span class="quiet">Claude, with Indebtio connected</span>
+			</figcaption>
+			<div class="transcript-body">
+				<p class="turn you">
+					<span class="who">you</span>
+					<span class="said">
+						Lars borrowed 2,000 kr. for the concert tickets. He'll pay me back by the end of January.
+					</span>
+				</p>
+				<p class="turn tool">
+					<span class="who"><span aria-hidden="true">→</span><span class="sr-only">Tool call</span></span>
+					<span class="said"
+						><b>record_debt</b> Lars · 2,000 DKK · due 31 Jan · “Concert tickets”</span
+					>
+				</p>
+				<p class="turn tool">
+					<span class="who"><span aria-hidden="true">←</span><span class="sr-only">Tool result</span></span>
+					<span class="said">recorded · indebt.io/d/k7q2mx · code 481 205</span>
+				</p>
+				<div class="turn assistant">
+					<span class="who">claude</span>
+					<div class="said">
+						<p>Done. Here's a message you can send him:</p>
+						<blockquote>
+							Hi Lars, here's the note for the tickets so neither of us has to remember:
+							indebt.io/d/k7q2mx (code 481 205). No rush before the 31st.
+						</blockquote>
+						<p>Want me to remind you on 1 February if it's still open?</p>
+					</div>
+				</div>
+				<p class="turn you">
+					<span class="who">you</span>
+					<span class="said">Yes. And who owes me money right now?</span>
+				</p>
+				<p class="turn tool">
+					<span class="who"><span aria-hidden="true">→</span><span class="sr-only">Tool call</span></span>
+					<span class="said"><b>schedule_reminder</b> 1 Feb · friendly</span>
+				</p>
+				<p class="turn tool">
+					<span class="who"><span aria-hidden="true">→</span><span class="sr-only">Tool call</span></span>
+					<span class="said"><b>list_debts</b> open</span>
+				</p>
+				<div class="turn assistant">
+					<span class="who">claude</span>
+					<div class="said">
+						<p>Reminder set for 1 February. Here's where things stand:</p>
+						<div class="ledger-block" role="table" aria-label="Open debts">
+							<p class="ledger owed" role="row">
+								<span class="ledger-name" role="cell">Lars owes you</span>
+								<span class="ledger-amount" role="cell">2,000.00 DKK</span>
+							</p>
+							<p class="ledger owed" role="row">
+								<span class="ledger-name" role="cell">Mette owes you</span>
+								<span class="ledger-amount" role="cell">450.00 DKK</span>
+							</p>
+							<p class="ledger" role="row">
+								<span class="ledger-name" role="cell">You owe Jonas</span>
+								<span class="ledger-amount" role="cell">120.00 EUR</span>
+							</p>
+							<p class="ledger settled" role="row">
+								<span class="ledger-name" role="cell">Anna paid you back</span>
+								<span class="ledger-amount" role="cell"
+									><s>300.00 DKK</s> <span class="settled-tag">settled</span></span
+								>
+							</p>
+						</div>
+						<p>
+							In total you're owed about 2,450 kr. and owe about 895 kr. Mette's is two weeks past
+							due. Want to send her a gentle note?<span class="cursor" aria-hidden="true"></span>
+						</p>
+					</div>
+				</div>
+			</div>
+		</figure>
+	</section>
+
+	<section class="entry wrap" aria-labelledby="sees-title">
+		<h2 id="sees-title">What the other person sees</h2>
+		<div class="sees">
+			<figure class="debt-page">
+				<p class="debt-page-url mono">indebt.io/d/k7q2mx</p>
+				<div class="debt-page-body">
+					<p class="quiet">Maja has a note about money between you.</p>
+					<p class="ledger owed big">
+						<span class="ledger-name">Concert tickets</span>
+						<span class="ledger-amount">2,000.00 DKK</span>
+					</p>
+					<p class="quiet small">Lent 12 December · due 31 January</p>
+					<div class="debt-page-actions">
+						<span class="button primary fake">That's right</span>
+						<span class="button secondary fake">I've paid</span>
+						<span class="button secondary fake">Suggest a plan</span>
+						<span class="button secondary fake">Something's wrong</span>
+					</div>
+				</div>
+				<figcaption>Example. Debt pages arrive in the next release.</figcaption>
+			</figure>
+			<div class="sees-text">
+				<p>
+					A calm page with the amount, the reason and the date. Nothing about collection, no red
+					warnings, no countdowns.
+				</p>
+				<p>
+					They can confirm it, say they've paid, suggest paying in parts or say something's wrong.
+					Their answer shows up in your assistant the next time you ask.
+				</p>
+				<p class="quiet">
+					Indebtio stores only the name you give them. No phone number, no email.
+				</p>
+			</div>
+		</div>
+	</section>
+
+	<section id="how" class="entry wrap" aria-labelledby="how-title">
+		<h2 id="how-title">How it works</h2>
+		<ol class="steps">
+			<li>
+				<h3>Connect your assistant</h3>
+				<p>
+					Add <code>{MCP_URL}</code> as a connector and sign in with a passkey. No password, no email
+					address.
+				</p>
+			</li>
+			<li>
+				<h3>Tell it, in your own words</h3>
+				<p>
+					“Lars borrowed 2,000 kr.” “Mette paid me back half.” “I owe Jonas for dinner.” Your
+					assistant records it in any currency, both ways.
+				</p>
+			</li>
+			<li>
+				<h3>Share one link</h3>
+				<p>
+					Send the debt's link from your own chat app. The other person opens it with a short code;
+					no account, no app.
+				</p>
+			</li>
+			<li>
+				<h3>Nudge when it's time</h3>
+				<p>
+					Indebtio reminds <em>you</em>, and your assistant drafts a kind message. You decide what
+					gets sent, and Indebtio never contacts anyone on its own.
+				</p>
+			</li>
+		</ol>
+	</section>
+
+	<section class="entry wrap" aria-labelledby="why-title">
+		<h2 id="why-title">Ground rules</h2>
+		<dl class="rules">
+			<div>
+				<dt>Free</dt>
+				<dd>
+					No ads, no premium tier, nothing to pay. It's built to run on free infrastructure, so it
+					stays that way.
+				</dd>
+			</div>
+			<div>
+				<dt>Private</dt>
+				<dd>
+					Hosted in the EU. Your data is used for your reminders and nothing else, and old debts
+					delete themselves after the time you choose.
+				</dd>
+			</div>
+			<div>
+				<dt>Open source</dt>
+				<dd>
+					Every line is on <a href="https://github.com/indebtio/indebtio">GitHub</a> under the
+					AGPL-3.0. Read it, run it yourself, or help build it.
+				</dd>
+			</div>
+			<div>
+				<dt>Not a debt collector</dt>
+				<dd>
+					Indebtio keeps a shared record between people who know each other. It doesn't chase,
+					threaten, charge interest or take anyone to court.
+				</dd>
+			</div>
+		</dl>
+	</section>
+
+	<section id="connect" class="entry wrap" aria-labelledby="connect-title">
+		<h2 id="connect-title">Connect your assistant</h2>
+		<div class="connect">
+			<CopyField id="connect-url" label="Connector address" value={MCP_URL} />
+			<dl class="clients">
+				<div>
+					<dt>Claude</dt>
+					<dd>
+						Settings → Connectors → <em>Add custom connector</em>. Paste the address and click
+						Connect.
+					</dd>
+				</div>
+				<div>
+					<dt>Claude Code</dt>
+					<dd>
+						<pre><code>claude mcp add --transport http indebtio {MCP_URL}</code></pre>
+						Then run <code>/mcp</code> and choose Indebtio to sign in.
+					</dd>
+				</div>
+				<div>
+					<dt>ChatGPT</dt>
+					<dd>
+						Turn on developer mode under Settings → Apps & Connectors → Advanced, then create a
+						connector with the address.
+					</dd>
+				</div>
+				<div>
+					<dt>Cursor</dt>
+					<dd>
+						Add it to <code>~/.cursor/mcp.json</code>:
+						<pre><code>{`{ "mcpServers": { "indebtio": { "url": "${MCP_URL}" } } }`}</code></pre>
+					</dd>
+				</div>
+				<div>
+					<dt>Anything else</dt>
+					<dd>
+						Any app that supports remote MCP servers with sign-in (OAuth) works. The first time it
+						connects, a browser window asks you to sign in and choose what it may do.
+					</dd>
+				</div>
+			</dl>
+		</div>
+	</section>
+</Base>
