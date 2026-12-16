@@ -4,4 +4,4 @@ This project follows the [Contributor Covenant, version 2.1](https://www.contrib
 
 In short: be respectful, assume good intent, and keep discussion about the work. Harassment, personal attacks and discriminatory language are not tolerated.
 
-To report a problem, contact the maintainers of the [indebtio GitHub organization](https://github.com/indebtio) privately. Reports are handled confidentially.
+To report a problem, email **conduct@indebt.io**. Reports are read only by the maintainers and handled confidentially.
