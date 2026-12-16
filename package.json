@@ -10,7 +10,8 @@
 		"setup": "pnpm install && node scripts/setup.mjs",
 		"dev": "pnpm --filter @indebtio/worker dev",
 		"test": "pnpm -r --if-present test",
-		"check": "pnpm -r --if-present check",
-		"inspector": "pnpm dlx @modelcontextprotocol/inspector"
+		"check": "node scripts/sync-brand.mjs --check && pnpm -r --if-present check",
+		"inspector": "pnpm dlx @modelcontextprotocol/inspector",
+		"brand": "node scripts/sync-brand.mjs"
 	}
 }

@@ -43,6 +43,7 @@
 		const h1 = document.createElement("h1");
 		h1.textContent = "Welcome to Indebtio";
 		const p = document.createElement("p");
+		p.className = "lede";
 		p.textContent =
 			"Save these recovery codes somewhere safe, like a password manager. Each one signs you in once if you lose your passkey. They won't be shown again.";
 		const list = document.createElement("ol");
@@ -53,7 +54,7 @@
 			list.append(li);
 		}
 		const link = document.createElement("a");
-		link.className = "button";
+		link.className = "button primary wide";
 		link.href = next;
 		link.textContent = "I've saved them, continue";
 		main.append(h1, p, list, link);
@@ -64,16 +65,21 @@
 			event.preventDefault();
 			if (!supported()) {
 				showError(
-					"This browser doesn't support passkeys. Update it, or use Google or a recovery code.",
+					"This browser doesn't support passkeys. Update it, or sign in with a recovery code.",
 				);
 				return;
 			}
+			const button = event.submitter || event.currentTarget;
+			if (button.getAttribute?.("aria-busy") === "true") return;
+			button.setAttribute?.("aria-busy", "true");
+			if (errorBox) errorBox.hidden = true;
 			try {
 				await task(event);
 			} catch (error) {
 				// NotAllowedError = the user cancelled the passkey prompt.
-				if (error && error.name === "NotAllowedError") return;
-				showError(error.message || String(error));
+				if (!(error && error.name === "NotAllowedError")) showError(error.message || String(error));
+			} finally {
+				button.removeAttribute?.("aria-busy");
 			}
 		};
 	}

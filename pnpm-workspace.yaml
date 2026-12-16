@@ -11,8 +11,8 @@ overrides:
 allowBuilds:
   core-js-pure: false
   esbuild: true
-  workerd: true
-
 permissions:
   "@cloudflare/workers-oauth-provider":
     skills: false
+  workerd:
+    build: true

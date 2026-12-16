@@ -1,0 +1,22 @@
+{
+	"name": "@indebtio/site",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"scripts": {
+		"dev": "astro dev",
+		"build": "astro build",
+		"check": "astro build",
+		"deploy": "cf deploy",
+		"generate-types": "cf workers types"
+	},
+	"dependencies": {
+		"@astrojs/cloudflare": "^15.0.0",
+		"@indebtio/brand": "workspace:*",
+		"astro": "^7.5.2"
+	},
+	"devDependencies": {
+		"cf": "^1.1.0",
+		"typescript": "^6.0.3"
+	}
+}
