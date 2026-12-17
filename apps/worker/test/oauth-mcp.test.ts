@@ -75,6 +75,11 @@ async function connect(name: string, grant: string[]): Promise<string> {
 	expect(toLogin.status).toBe(302);
 	expect(toLogin.headers.get("Location")).toMatch(/^\/login\?next=/);
 
+	// The sign-in page names the app that is connecting, and is a standards-mode page.
+	const loginHtml = await (await browser.fetch(toLogin.headers.get("Location")!)).text();
+	expect(loginHtml.startsWith("<!DOCTYPE html>")).toBe(true);
+	expect(loginHtml).toContain("<strong>Test Assistant</strong> wants to connect");
+
 	// 3. The user signs in with a recovery code, which can only be used once.
 	const signIn = await browser.fetch("/auth/recovery", {
 		method: "POST",
@@ -93,6 +98,9 @@ async function connect(name: string, grant: string[]): Promise<string> {
 	const html = await consent.text();
 	expect(html).toContain("Test Assistant");
 	expect(html).toContain("assistant.example");
+	// "read" is always needed, so it is fixed rather than a checkbox that could break the connection.
+	expect(html).toContain('<input type="hidden" name="scope" value="read"');
+	expect(html).not.toContain('type="checkbox" name="scope" value="read"');
 	const handle = html.match(/name="handle" value="([^"]+)"/)![1]!;
 
 	// 5. The user allows access; the client gets a code, then tokens.

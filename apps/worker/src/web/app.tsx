@@ -38,6 +38,7 @@ import {
 import {
 	AccountPage,
 	ConsentPage,
+	type ConnectingClient,
 	ErrorPage,
 	HomePage,
 	LoginPage,
@@ -105,15 +106,31 @@ app.get("/health", (c) => c.json({ ok: true }));
 // Sign-in pages
 // ---------------------------------------------------------------------------
 
-app.get("/login", (c) =>
-	c.html(
+app.get("/login", async (c) => {
+	const next = safeNext(c.req.query("next"));
+	return c.html(
 		<LoginPage
-			next={safeNext(c.req.query("next"))}
+			next={next}
 			google={googleEnabled(c.env)}
 			error={c.req.query("error")}
+			client={await connectingClient(c, next)}
 		/>,
-	),
-);
+	);
+});
+
+/** When sign-in is part of an assistant connecting, name that assistant on the page. */
+async function connectingClient(c: Ctx, next: string): Promise<ConnectingClient | undefined> {
+	if (!next.startsWith("/authorize?")) return undefined;
+	try {
+		const oauth = c.env.OAUTH_PROVIDER;
+		const authRequest = await oauth.parseAuthRequest(new Request(new URL(next, c.req.url)));
+		const details = await oauth.describeConsent(authRequest);
+		return { name: details.clientName, domain: details.clientDomain };
+	} catch {
+		// A broken or expired request still gets the plain sign-in page; /authorize reports it.
+		return undefined;
+	}
+}
 
 app.get("/account", async (c) => {
 	const user = await currentUser(c);

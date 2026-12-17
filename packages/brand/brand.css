@@ -1,20 +1,32 @@
 /*
  * Indebtio brand: tokens, type and the few shared components.
  * Used by indebtio.com (apps/site) and indebt.io (apps/worker, copied to public/brand/).
- * See DESIGN.md for the reasoning.
+ * See DESIGN.md for the reasoning. Logo: logo.svg (app icon) and mark.svg (the coin halves).
  */
 @import "./fonts.css";
 
+/*
+ * Light: pale green-white paper, green-black ink. The brand green (#002b1f) is a surface
+ * (header bands, the hero, the debt page frame), mint is the accent that sits on it.
+ * Primary actions are brand green on paper and mint on green.
+ */
 :root {
 	color-scheme: light dark;
-	--paper: #ffffff;
-	--ink: #111113;
-	--ink-2: #5b5b63;
-	--rule: #e4e4e7;
-	--rule-strong: #c9c9cf;
-	--tint: #f6f6f7;
-	--signal: #c2410c;
+	--paper: #fbfcfb;
+	--ink: #0d1a15;
+	--ink-2: #4a5a53;
+	--rule: #dfe6e2;
+	--rule-strong: #7c8c85;
+	--tint: #eef4f1;
+	--brand: #002b1f;
+	--brand-2: #0b3d2e;
+	--brand-line: #2f5a4b;
+	--on-brand: #f3f7f5;
+	--on-brand-2: #b9cdc4;
+	--mint: #bfe8d2;
+	--signal: #002b1f;
 	--signal-ink: #ffffff;
+	--focus: #0f7b57;
 	--ok: #1f7a4d;
 	--danger: #b42318;
 
@@ -26,8 +38,8 @@
 	--step-0: 1rem;
 	--step-1: 1.125rem;
 	--step-2: 1.375rem;
-	--step-3: 2rem;
-	--step-4: clamp(2.25rem, 1.6rem + 2.6vw, 3.25rem);
+	--step-3: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+	--step-4: clamp(2.5rem, 1.7rem + 3.2vw, 3.75rem);
 
 	--space-1: 4px;
 	--space-2: 8px;
@@ -38,21 +50,26 @@
 	--space-7: 48px;
 	--space-8: 64px;
 	--space-9: 96px;
+	--space-10: 128px;
 
-	--radius: 6px;
+	--radius: 8px;
 	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--paper: #0f0f10;
-		--ink: #ececee;
-		--ink-2: #a0a0a8;
-		--rule: #26262a;
-		--rule-strong: #3a3a40;
-		--tint: #17171a;
-		--signal: #ff7a33;
-		--signal-ink: #160a03;
+		--paper: #07130f;
+		--ink: #e6efea;
+		--ink-2: #9fb3aa;
+		--rule: #1c2d26;
+		--rule-strong: #5d7369;
+		--tint: #0d1d17;
+		--brand: #002b1f;
+		--brand-2: #0b3d2e;
+		--brand-line: #2f5a4b;
+		--signal: #bfe8d2;
+		--signal-ink: #002b1f;
+		--focus: #bfe8d2;
 		--ok: #4cc38a;
 		--danger: #ff8a7a;
 	}
@@ -79,8 +96,8 @@ body {
 }
 
 ::selection {
-	background: var(--ink);
-	color: var(--paper);
+	background: var(--mint);
+	color: var(--brand);
 }
 
 h1,
@@ -88,7 +105,7 @@ h2,
 h3 {
 	font-weight: 600;
 	line-height: 1.15;
-	letter-spacing: -0.015em;
+	letter-spacing: -0.02em;
 	text-wrap: balance;
 	margin: 0;
 }
@@ -120,9 +137,59 @@ pre {
 }
 
 :focus-visible {
-	outline: 2px solid var(--signal);
+	outline: 2px solid var(--focus);
 	outline-offset: 2px;
 	border-radius: 2px;
+}
+
+/* A brand surface: deep green with light text. Focus rings and primary buttons turn mint. */
+.on-brand {
+	--paper: var(--brand);
+	--ink: var(--on-brand);
+	--ink-2: var(--on-brand-2);
+	--rule: var(--brand-line);
+	--rule-strong: #5f8a7a;
+	--tint: var(--brand-2);
+	--focus: var(--mint);
+	--signal: var(--mint);
+	--signal-ink: var(--brand);
+	background: var(--brand);
+	color: var(--on-brand);
+}
+
+.on-brand .input {
+	background: var(--brand-2);
+}
+
+/*
+ * The wordmark: the coin mark and "indebtio" in Plex Sans.
+ * <a class="wordmark" href="/"><svg class="wordmark-mark" viewBox="0 0 64 64">…mark.svg paths…</svg>indebtio</a>
+ */
+.wordmark {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+	font: 600 var(--step-2) / 1 var(--sans);
+	letter-spacing: -0.025em;
+	color: inherit;
+	text-decoration: none;
+}
+
+.wordmark-mark {
+	width: 1.15em;
+	height: 1.15em;
+	flex: none;
+	fill: var(--brand);
+}
+
+.on-brand .wordmark-mark {
+	fill: var(--mint);
+}
+
+@media (prefers-color-scheme: dark) {
+	.wordmark-mark {
+		fill: var(--mint);
+	}
 }
 
 .mono {
@@ -192,7 +259,7 @@ button.secondary:hover {
 
 button:disabled,
 button[aria-busy="true"] {
-	opacity: 0.55;
+	opacity: 0.7;
 	cursor: progress;
 }
 
@@ -207,7 +274,7 @@ button[aria-busy="true"] {
 	background: var(--paper);
 	color: var(--ink);
 	font: 400 var(--step-0) / 1 var(--sans);
-	caret-color: var(--signal);
+	caret-color: var(--focus);
 }
 
 .input:focus-visible {
@@ -236,7 +303,7 @@ button[aria-busy="true"] {
 	content: "";
 	order: 1;
 	flex: 1;
-	min-width: var(--space-5);
+	min-width: var(--space-4);
 	border-bottom: 2px dotted var(--rule-strong);
 	transform: translateY(-0.3em);
 }
@@ -256,7 +323,47 @@ button[aria-busy="true"] {
 }
 
 .ledger.owed > .ledger-amount {
-	color: var(--signal);
+	font-weight: 500;
+}
+
+/*
+ * The coin: Indebtio's status mark, from the logo's coin.
+ * Empty ring = open, half = partly paid, full = settled.
+ * <span class="coin half" role="img" aria-label="partly paid"></span>
+ */
+.coin {
+	display: inline-block;
+	flex: none;
+	width: 0.75em;
+	height: 0.75em;
+	border: 0.13em solid currentColor;
+	border-radius: 50%;
+	color: var(--brand);
+	vertical-align: -0.05em;
+}
+
+.coin.half {
+	background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+.coin.full {
+	background: currentColor;
+	color: var(--ok);
+}
+
+@media (prefers-color-scheme: dark) {
+	.coin {
+		color: var(--mint);
+	}
+
+	.coin.full {
+		color: var(--ok);
+	}
+}
+
+.ledger > .coin {
+	order: -1;
+	align-self: center;
 }
 
 .ledger.settled > .ledger-amount {

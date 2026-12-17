@@ -43,7 +43,8 @@ Indebtio records money owed in both directions, schedules kind reminders, and gi
 - **Name:** Indebtio. **Domains:** indebtio.com and indebt.io.
 - **Voice:** short, plain and kind. It never threatens, and debtor-facing copy is calm and neutral.
 - **Disclaimer required:** Indebtio keeps records; it doesn't collect debts or give legal advice.
-- **Visual direction:** recorded in DESIGN.md (technical and minimal, with the ledger line).
+- **Visual direction:** recorded in DESIGN.md ("passbook green": deep green and mint, the coin-halves logo, the ledger line). Chosen by the owner on 2026-12-17 over the earlier terminal-style look, which read as a developer tool.
+- **Audience priority:** the landing page speaks to everyday people first; developer setup sits behind per-client disclosures.
 
 ## Evidence on Hand
 

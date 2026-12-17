@@ -1,17 +1,23 @@
 # Indebtio design direction
 
-**Technical and minimal.** Indebtio should feel like a well-made developer tool that a normal person can still read: precise, quiet, honest about what happens. The product is a record of money between people, so the design borrows from the oldest technical form for that, the **ledger**, and renders it like a terminal would.
+**Passbook green.** Indebtio is a record of money between people who know each other, so it should feel like a well-kept savings passbook: a deep green cover, calm paper inside, figures you can trust. Warm and plain enough for anyone who lent a friend money, exact where the numbers are. It replaced an earlier terminal-style look (December 2026) that read as a developer tool.
 
 Applies to indebtio.com (landing and docs) and every page on indebt.io (sign-in, consent, account, and later the debtor page). Tokens, fonts and shared components live in `packages/brand/brand.css`; `pnpm brand` copies them to `apps/worker/public/brand/`.
 
+## Logo
+
+- **The mark** (`packages/brand/mark.svg`): two halves of one coin, offset, one lent and one returned. Mint `#BFE8D2` on green, green on paper.
+- **App icon** (`packages/brand/logo.svg`, favicons in each app's `public/`): the mark in mint on a deep green square.
+- **Wordmark:** the mark followed by `indebtio` in IBM Plex Sans 600, lowercase, tracking -0.025em. Shared CSS: `.wordmark` and `.wordmark-mark`. No slab serif and no monospace in the logo.
+
 ## Principles
 
-1. **Show the mechanism.** Don't illustrate what Indebtio does; show it: a real chat transcript with the tool calls visible, a real debt page, a real ledger line. No stock imagery, no abstract illustrations, no 3D blobs.
-2. **One signature: the ledger line.** Names and amounts set in monospace with dotted leaders and tabular figures:
-   `Lars Nielsen ·········· 2.000,00 DKK`
-   It appears on the landing page, in the debt page and in examples. It is the brand's one recognizable device; nothing else competes with it.
-3. **Calm, especially toward debtors.** No red alarms, no urgency patterns, no countdowns. Owed money is information, not an emergency.
-4. **Few elements, exact spacing.** Whitespace and alignment do the work that boxes, shadows and colour usually do.
+1. **Show the mechanism.** Don't illustrate what Indebtio does; show it: a real chat transcript, a real debt page, a real ledger. No stock imagery, no abstract illustrations.
+2. **Two signatures, both about money.**
+   - The **ledger line**: name, dotted leader, tabular amount in Plex Mono. `Lars owes you ········· 2,000.00 DKK`. Used only for money; other label/value pairs are plain rows (`.facts`).
+   - The **coin**: the logo's coin as a status mark. Empty ring = open, half = partly paid, full green = settled. Always paired with text or an accessible label, never colour alone.
+3. **Calm, especially toward debtors.** No red alarms, no urgency patterns, no countdowns. Owed money is information, not an emergency: owed amounts are ink at weight 500, never an accent colour. On the debtor page every answer is an equal button.
+4. **Green is a surface, not a highlight.** Deep green frames the experience (the landing hero and footer, the header band on indebt.io, the top bar of the debt page). Inside, paper and ink do the work.
 
 ## Type
 
@@ -19,62 +25,63 @@ Self-hosted (no third-party font requests, for privacy), WOFF2, Latin + Latin Ex
 
 | Role | Font | Notes |
 | --- | --- | --- |
-| Text and UI | **IBM Plex Sans** 400/500/600 | Engineered, neutral, open license (OFL). Not the default AI choice. |
-| Ledger, amounts, code, wordmark | **IBM Plex Mono** 400/500 | Tabular by nature; carries the signature. |
+| Headings, text, UI, wordmark | **IBM Plex Sans** 400/500/600 | Headings 600, tight leading (1.05 to 1.15), tracking -0.02 to -0.03em. |
+| Amounts, ledger lines, addresses, code | **IBM Plex Mono** 400/500 | Only for data. Never as a "technical" costume for prose or headings. |
 
-Scale (rem, 1rem = 16px): 0.8125 · 0.875 · 1 · 1.125 · 1.375 · 2 · 2.75. Body 1rem / 1.6. Headings 600, tight leading (1.15), no all-caps headings. Amounts always `font-variant-numeric: tabular-nums`. Numbers and dates formatted with `Intl` for the reader's locale (2.000,00 DKK in Danish, DKK 2,000.00 in English).
+Scale (rem, 1rem = 16px): 0.8125 · 0.875 · 1 · 1.125 · 1.375 · clamp(1.75–2.5) · clamp(2.5–3.75). Body 1rem / 1.6. No all-caps headings. Amounts always `font-variant-numeric: tabular-nums`, formatted with `Intl` for the reader's locale.
 
 ## Colour
 
-Neutral greys do almost everything. One accent, used rarely and only with meaning.
-
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--paper` | `#FFFFFF` | `#0F0F10` | Page background |
-| `--ink` | `#111113` | `#ECECEE` | Text |
-| `--ink-2` | `#5B5B63` | `#A0A0A8` | Secondary text |
-| `--rule` | `#E4E4E7` | `#26262A` | Hairlines, borders |
-| `--tint` | `#F6F6F7` | `#17171A` | Code blocks, transcript background |
-| `--signal` | `#C2410C` | `#FF7A33` | The accent: the primary action, the cursor, an outstanding balance. Never decoration. |
+| `--paper` | `#FBFCFB` | `#07130F` | Page background |
+| `--ink` | `#0D1A15` | `#E6EFEA` | Text, including body text |
+| `--ink-2` | `#4A5A53` | `#9FB3AA` | Secondary text and metadata only |
+| `--rule` | `#DFE6E2` | `#1C2D26` | Hairlines |
+| `--rule-strong` | `#7C8C85` | `#5D7369` | Field and secondary-button borders (≥3:1 against paper) |
+| `--tint` | `#EEF4F1` | `#0D1D17` | Transcript, context boxes, the debtor-page band |
+| `--brand` | `#002B1F` | `#002B1F` | The green surface (`.on-brand`) |
+| `--mint` | `#BFE8D2` | `#BFE8D2` | The accent on green: the mark, the primary button on green, the status dot |
+| `--signal` | `#002B1F` | `#BFE8D2` | The primary action on paper (on `.on-brand` it becomes mint) |
+| `--focus` | `#0F7B57` | `#BFE8D2` | Focus rings |
 | `--ok` | `#1F7A4D` | `#4CC38A` | Settled, confirmed |
-| `--danger` | `#B42318` | `#FF8A7A` | Errors and real warnings (few recovery codes left, unverified app) |
+| `--danger` | `#B42318` | `#FF8A7A` | Errors only |
 
-Contrast: all text pairs meet WCAG AA; body text meets AAA. No gradients. No coloured side borders. No tinted cards.
+`.on-brand` remaps the tokens for green surfaces (ink becomes `--on-brand` `#F3F7F5`, secondary text `#B9CDC4`), so components work unchanged on green. No gradients, no tinted cards, no coloured side borders.
 
 ## Layout and components
 
-- **Grid:** 8px spacing scale. Content column 680px for reading; landing sections may go to 1040px. Left-aligned by default; centred text only for very short lines.
-- **Rules, not cards:** sections are separated by 1px hairlines and space. A box (1px `--rule` border, 6px radius) only where something is genuinely a separate object: a transcript, the debt page preview, a form.
-- **No shadows.** Elevation is not a concept here.
-- **Buttons:** primary = `--ink` background with `--paper` text (or `--signal` for the single most important action on a page); secondary = 1px `--rule` border. 44px tall, 6px radius, 500 weight, sentence case.
-- **Transcript component:** a monospace block on `--tint` with two speakers (`you` and the assistant's name, e.g. `claude`) and visible tool calls (`→ create_debt(...)`, `← ok`). Used on the landing page and in docs.
-- **Ledger component:** name, dotted leader, right-aligned amount and currency. Settled rows in `--ink-2` with the amount struck through and `--ok` "settled".
-- **Focus:** 2px `--signal` outline with 2px offset on every interactive element. Visible, never removed.
+- **Grid:** 8px spacing scale. Landing content up to 1120px with one left edge for every section; app pages a 480px column. Every grid track is `minmax(0, 1fr)` so ledger lines truncate instead of overflowing on phones.
+- **Sections** are separated by space and a hairline aligned with the content. The one exception is the page's peak (the debtor-page preview), which sits on a full-width `--tint` band.
+- **Boxes** (8px radius) only for genuinely separate objects: the example book, the transcript, the debt page, forms, notices. No shadows.
+- **Buttons:** primary = `--signal` with `--signal-ink`; secondary = 1px `--rule-strong` border. 44px minimum (48px for the hero copy field), 8px radius, 500 weight, sentence case. One primary per view.
+- **Disclosures** (`<details>`) show a chevron that turns when open. The landing page's setup steps are one disclosure per assistant, Claude open by default.
+- **Transcript:** a block on `--tint`, speakers in Plex Mono (`you`, `claude`), tool calls visible in muted mono.
+- **Focus:** 2px `--focus` outline with 2px offset on every interactive element; mint on green.
 
 ## Motion
 
-Almost none. A blinking block cursor at the end of the transcript, and 120ms opacity transitions on hover. Everything off under `prefers-reduced-motion`.
+Almost none: 120ms colour transitions on hover. Everything off under `prefers-reduced-motion`.
 
 ## Voice
 
-Short, plain, concrete. Name the thing, then stop.
+Short, plain, concrete. Name the thing, then stop. Speak to the person who lent a friend money: "Add Indebtio to your assistant", not "configure the MCP connector". Technical terms (MCP, OAuth, JSON) appear only inside the developer setup disclosures.
 
-- Yes: "Lent someone money? Let your AI keep track and nudge them kindly." "Indebtio doesn't collect debts. It keeps the record."
+- Yes: "Lent someone money? Your AI keeps track." "Indebtio doesn't collect debts. It keeps the record."
 - No: "Revolutionize", "seamless", "unlock", "supercharge", "effortless", "AI-powered", exclamation marks, emoji.
 
-English and Danish from the start; copy is written to translate cleanly (no puns that only work in English).
+English and Danish from the start; copy is written to translate cleanly.
 
-## Explicitly avoided (the AI-slop list)
+## Explicitly avoided
 
-Purple/blue gradients; glassmorphism; glowing blobs; beige "AI paper" palettes with italic serif headlines; three feature cards with icons in a row; bento grids; testimonials we don't have; fake logos ("trusted by"); stat counters; hero illustrations; emoji in UI; centred everything; oversized rounded cards; shadows on everything; "Get started for free" + "Book a demo" button pairs.
+Purple/blue gradients; glassmorphism; glowing blobs; eyebrow labels above headings; three feature cards with icons in a row; bento grids; testimonials we don't have; fake logos; stat counters; hero illustrations; emoji in UI; centred everything; shadows; monospace prose; security imagery (shields, locks) for a product about trust between friends; any colour that makes an owed amount look like an alarm.
 
-## indebtio.com landing page outline
+## indebtio.com landing page
 
-1. **Header:** `indebtio` wordmark in Plex Mono, lowercase. Links: How it works · Connect · GitHub (Docs once they exist).
-2. **Hero (left-aligned):** headline, one-sentence subline, the MCP URL `https://indebt.io/mcp` in a mono field with a copy button, and "Works with Claude, ChatGPT, Cursor and any MCP client."
-3. **Transcript:** a real example conversation creating a debt and scheduling a nudge, tool calls visible.
-4. **What the other person sees:** a preview of the debt page with the ledger line, the acknowledge and "I paid" actions, and the calm tone.
-5. **How it works:** four numbered steps as plain text with hairlines between: connect, tell your assistant, share the link, nudge when it's time.
-6. **Principles:** a definition list, not cards: Free (no ads, nothing to pay), Private (EU-hosted, name only), Open source (AGPL), Not a debt collector.
-7. **Connect your assistant:** short per-client setup instructions (Claude, ChatGPT, Cursor, others).
-8. **Footer:** "Indebtio keeps records. It doesn't collect debts or give legal advice." · GitHub · conduct@indebt.io · AGPL-3.0.
+1. **Green band:** header (wordmark; How it works · Add to your assistant · GitHub, only the middle one on phones) and hero: headline, lede, the address in a copy field with a mint Copy button, a link to the setup steps, the early-preview status, and on the right an example "Who owes what" book with coin marks and their key.
+2. **You just talk to your assistant:** the example transcript.
+3. **What the other person sees** (tint band, the peak): the debt page preview with a green top bar and four equal answers.
+4. **How it works:** four numbered steps, two columns.
+5. **Ground rules:** Free, Private, Open source, Not a debt collector.
+6. **Add Indebtio to your assistant:** the address again (secondary Copy) and one disclosure per assistant.
+7. **Green footer:** wordmark, the disclaimer, source, security and conduct links.
