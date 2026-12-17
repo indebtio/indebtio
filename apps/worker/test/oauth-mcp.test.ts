@@ -34,12 +34,16 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 		"get_briefing",
 		"get_debt",
 		"list_debts",
+		"list_reminders",
+		"mark_reminder_sent",
 		"record_payment",
 		"regenerate_access",
 		"reply_to_debtor",
 		"respond_to_payment",
+		"schedule_reminder",
 		"update_account",
 		"update_debt",
+		"update_reminder",
 	]);
 
 	const updated = await mcp(token, {

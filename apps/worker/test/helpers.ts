@@ -73,6 +73,14 @@ export async function mcp(token: string, body: unknown): Promise<any> {
  * recovery code, consent (granting `grant`), and the token exchange.
  */
 export async function connect(name: string, grant: string[]): Promise<string> {
+	return (await connectSession(name, grant)).token;
+}
+
+/** Like connect, and also returns the signed-in browser and the user's id. */
+export async function connectSession(
+	name: string,
+	grant: string[],
+): Promise<{ token: string; browser: Browser; userId: string }> {
 	const user = await createUser(env.DB, name);
 	const [code] = await regenerateRecoveryCodes(env.DB, user.id);
 
@@ -170,7 +178,7 @@ export async function connect(name: string, grant: string[]): Promise<string> {
 	);
 	expect(tokenResponse.status).toBe(200);
 	const { access_token: token } = (await tokenResponse.json()) as { access_token: string };
-	return token;
+	return { token, browser, userId: user.id };
 }
 
 /** Calls one MCP tool and returns its structured result; fails the test on a tool error. */

@@ -42,8 +42,19 @@ import {
 	ErrorPage,
 	HomePage,
 	LoginPage,
+	NudgePage,
 	RecoveryCodes,
 } from "./pages.tsx";
+import { balanceMinor } from "../core/debts.ts";
+import { DomainError } from "../core/errors.ts";
+import { formatMoney } from "../core/money.ts";
+import {
+	countSubscriptions,
+	removeSubscription,
+	saveSubscription,
+	vapidPublicKey,
+} from "../core/push.ts";
+import { getNudge, markNudgeSent } from "../core/reminders.ts";
 import { debtor } from "./debtor.tsx";
 
 type AppEnv = { Bindings: Env & { OAUTH_PROVIDER: OAuthHelpers } };
@@ -137,12 +148,13 @@ async function connectingClient(c: Ctx, next: string): Promise<ConnectingClient 
 app.get("/account", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account");
-	const [passkeys, codesLeft, google] = await Promise.all([
+	const [passkeys, codesLeft, google, devices] = await Promise.all([
 		listPasskeyIds(c.env.DB, user.id),
 		countUnusedRecoveryCodes(c.env.DB, user.id),
 		c.env.DB.prepare("SELECT 1 FROM credentials WHERE type = 'google' AND user_id = ?")
 			.bind(user.id)
 			.first(),
+		countSubscriptions(c.env.DB, user.id),
 	]);
 	const notice =
 		c.req.query("recovered") === "1"
@@ -155,8 +167,73 @@ app.get("/account", async (c) => {
 			recoveryCodesLeft={codesLeft}
 			google={Boolean(google)}
 			notice={notice}
+			pushKey={vapidPublicKey(c.env.VAPID_PRIVATE_JWK)}
+			notificationDevices={devices}
 		/>,
 	);
+});
+
+// Push subscriptions for this browser (public/js/push.js).
+app.post("/account/push", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.json({ error: "Not signed in" }, 401);
+	const body = await c.req.json<{ endpoint?: string; keys?: { p256dh?: string; auth?: string } }>();
+	try {
+		await saveSubscription(c.env.DB, user.id, {
+			endpoint: String(body.endpoint ?? ""),
+			keys: { p256dh: String(body.keys?.p256dh ?? ""), auth: String(body.keys?.auth ?? "") },
+		});
+	} catch {
+		return c.json({ error: "Invalid subscription" }, 400);
+	}
+	return c.json({ ok: true });
+});
+
+app.post("/account/push/remove", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.json({ error: "Not signed in" }, 401);
+	const body = await c.req.json<{ endpoint?: string }>();
+	await removeSubscription(c.env.DB, user.id, String(body.endpoint ?? ""));
+	return c.json({ ok: true });
+});
+
+// The page a reminder notification opens: the message to send, and "I've sent it".
+const links = (c: Ctx) => ({ baseUrl: c.env.PUBLIC_URL, key: c.env.LINK_KEY });
+
+app.get("/n/:id", async (c) => {
+	const user = await currentUser(c);
+	const id = c.req.param("id");
+	if (!user) return c.redirect(`/login?next=${encodeURIComponent(`/n/${id}`)}`);
+	try {
+		const { nudge, debt, text, linkMissing } = await getNudge(c.env.DB, links(c), user.id, id);
+		return c.html(
+			<NudgePage
+				nudgeId={nudge.id}
+				direction={debt.direction}
+				name={debt.counterparty_name}
+				balance={formatMoney(balanceMinor(debt), debt.currency)}
+				text={text}
+				linkMissing={linkMissing}
+				sentAt={nudge.sent_at}
+			/>,
+		);
+	} catch (error) {
+		if (error instanceof DomainError) return c.html(<ErrorPage message={error.message} />, 404);
+		throw error;
+	}
+});
+
+app.post("/n/:id/sent", async (c) => {
+	const user = await currentUser(c);
+	const id = c.req.param("id");
+	if (!user) return c.redirect(`/login?next=${encodeURIComponent(`/n/${id}`)}`);
+	try {
+		await markNudgeSent(c.env.DB, user.id, { nudgeId: id });
+	} catch (error) {
+		if (error instanceof DomainError) return c.html(<ErrorPage message={error.message} />, 404);
+		throw error;
+	}
+	return c.redirect(`/n/${id}`, 303);
 });
 
 app.post("/account/recovery-codes", async (c) => {

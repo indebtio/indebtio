@@ -1,9 +1,9 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 /**
  * Indebtio Worker: MCP server (/mcp), OAuth 2.1 authorization server,
- * sign-in pages and (later) the debtor pages and cron jobs.
+ * sign-in pages, the debt pages and the reminder cron job.
  *
  * `mode` is "development" under `cf dev`, "test" under Vitest and
  * "production" for builds and deploys.
@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
 			compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
 			entrypoint,
 			observability: { enabled: true },
+			// Every 15 minutes: fire due reminders as push notifications (src/cron.ts).
+			triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
 			// www.indebt.io only redirects to indebt.io (see src/index.ts).
 			domains: production ? ["indebt.io", "www.indebt.io"] : undefined,
 			env: {
@@ -41,6 +43,12 @@ export default defineConfig(({ mode }) => {
 				SESSION_SECRET: bindings.secret(),
 				// Signs remembered OAuth consent. 32+ random characters.
 				CONSENT_SECRET: bindings.secret(),
+				// Encrypts debt page links at rest, so reminders can include them. 32 random
+				// bytes, base64url. Rotating it breaks stored links (regenerate_access fixes one).
+				LINK_KEY: bindings.secret(),
+				// Web Push (VAPID) signing key: a P-256 private key as JWK JSON. The public
+				// key is derived from it. Rotating it ends every push subscription.
+				VAPID_PRIVATE_JWK: bindings.secret(),
 				// Brute-force protection for sign-in endpoints (per IP).
 				AUTH_RATE_LIMIT: bindings.rateLimit({
 					namespace: "1001",

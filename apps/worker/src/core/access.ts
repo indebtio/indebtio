@@ -1,9 +1,11 @@
 /**
  * The debt page's link and access code. The link (/d/<token>) lets anyone who
  * holds it view the debt; the 6-digit code, shared separately, lets them act.
- * Only hashes are stored, so a database leak reveals neither.
+ * The code is stored only as a hash. The link is stored as a hash (for lookup)
+ * and encrypted with LINK_KEY (so reminders can include it), so a database leak
+ * alone reveals neither.
  */
-import { randomId, sha256Hex } from "../crypto.ts";
+import { base64url, fromBase64url, randomId, sha256Hex } from "../crypto.ts";
 
 export const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 60;
@@ -37,23 +39,89 @@ export function debtUrl(baseUrl: string, token: string): string {
 	return new URL(`/d/${token}`, baseUrl).toString();
 }
 
-/** Writes a new link and code for a debt, replacing any old ones. Returns them in the clear, once. */
+/** Where debt pages live, and the key that keeps their links encrypted at rest. */
+export interface Links {
+	baseUrl: string;
+	/** LINK_KEY: 32 random bytes, base64url. */
+	key: string;
+}
+
+function linkKey(key: string): Promise<CryptoKey> {
+	return crypto.subtle.importKey("raw", fromBase64url(key), "AES-GCM", false, [
+		"encrypt",
+		"decrypt",
+	]);
+}
+
+/** The token, encrypted with AES-GCM and bound to its debt: "iv.ciphertext". */
+async function encryptToken(links: Links, debtId: string, token: string): Promise<string> {
+	const iv = crypto.getRandomValues(new Uint8Array(12));
+	const sealed = await crypto.subtle.encrypt(
+		{ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(debtId) },
+		await linkKey(links.key),
+		new TextEncoder().encode(token),
+	);
+	return `${base64url(iv)}.${base64url(new Uint8Array(sealed))}`;
+}
+
+/**
+ * The debt page link, for reminders. Null if the link predates encryption or
+ * the key changed: regenerate_access makes a new one.
+ */
+export async function readLink(
+	db: D1Database,
+	links: Links,
+	debtId: string,
+): Promise<string | null> {
+	const row = await db
+		.prepare("SELECT token_cipher FROM debt_access WHERE debt_id = ?")
+		.bind(debtId)
+		.first<{ token_cipher: string | null }>();
+	const [iv, sealed] = row?.token_cipher?.split(".") ?? [];
+	if (!iv || !sealed) return null;
+	try {
+		const token = await crypto.subtle.decrypt(
+			{ name: "AES-GCM", iv: fromBase64url(iv), additionalData: new TextEncoder().encode(debtId) },
+			await linkKey(links.key),
+			fromBase64url(sealed),
+		);
+		return debtUrl(links.baseUrl, new TextDecoder().decode(token));
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Writes a new link and code for a debt, replacing any old ones. Returns them in
+ * the clear. The code is only ever stored as a hash, so this is the one time it's shown.
+ */
 export async function issueAccess(
 	db: D1Database,
 	debtId: string,
-	baseUrl: string,
+	links: Links,
 ): Promise<{ statement: D1PreparedStatement; url: string; code: string }> {
 	const token = randomId(16);
 	const code = randomCode();
 	const statement = db
 		.prepare(
-			`INSERT INTO debt_access (id, debt_id, token_hash, code_hash) VALUES (?, ?, ?, ?)
+			`INSERT INTO debt_access (id, debt_id, token_hash, code_hash, token_cipher) VALUES (?, ?, ?, ?, ?)
 			 ON CONFLICT (debt_id) DO UPDATE SET id = excluded.id, token_hash = excluded.token_hash,
-			   code_hash = excluded.code_hash, failed_attempts = 0, locked_until = NULL,
+			   code_hash = excluded.code_hash, token_cipher = excluded.token_cipher,
+			   failed_attempts = 0, locked_until = NULL,
 			   created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
 		)
-		.bind(randomId(), debtId, await sha256Hex(token), await codeHash(token, code));
-	return { statement, url: debtUrl(baseUrl, token), code: `${code.slice(0, 3)} ${code.slice(3)}` };
+		.bind(
+			randomId(),
+			debtId,
+			await sha256Hex(token),
+			await codeHash(token, code),
+			await encryptToken(links, debtId, token),
+		);
+	return {
+		statement,
+		url: debtUrl(links.baseUrl, token),
+		code: `${code.slice(0, 3)} ${code.slice(3)}`,
+	};
 }
 
 export async function findAccess(db: D1Database, token: string): Promise<AccessRow | null> {

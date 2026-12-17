@@ -54,7 +54,7 @@ cf deploy                     # build and deploy (mode "production")
 
 Pushes to `main` deploy automatically: the `deploy` job in `.github/workflows/ci.yml` runs the production migrations, then `cf deploy` for both the worker and `apps/site`, using the repo secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`. A plain `cf deploy` keeps the secrets already stored.
 
-Production secrets (`SESSION_SECRET`, `CONSENT_SECRET`, `GOOGLE_CLIENT_SECRET`) are stored in Cloudflare and are not kept anywhere in the repo. Set or rotate them with `cf deploy --secrets-file <file>` or `cf workers secrets update`. Rotating `SESSION_SECRET` signs everyone out.
+Production secrets (`SESSION_SECRET`, `CONSENT_SECRET`, `GOOGLE_CLIENT_SECRET`, `LINK_KEY`, `VAPID_PRIVATE_JWK`) are stored in Cloudflare and are not kept anywhere in the repo. Set or rotate them with `cf deploy --secrets-file <file>` or `cf workers secrets update`. Rotating `SESSION_SECRET` signs everyone out; rotating `LINK_KEY` means stored debt links can't be read back (reminders ask for `regenerate_access`); rotating `VAPID_PRIVATE_JWK` ends every push subscription. `scripts/setup.mjs` shows how each is generated.
 
 ## Workspace layout
 
@@ -73,6 +73,8 @@ One Worker serves everything. `src/index.ts` exports an `OAuthProvider` (`@cloud
 - **Request guards** in `app.tsx`: an Origin check on every non-GET request (CSRF), the `AUTH_RATE_LIMIT` binding on `/auth/*` by IP, and security headers (CSP, no framing, no referrer). Pages are Hono JSX, which escapes values; this matters because OAuth client names are attacker-controlled.
 - **Debts** (Milestone 2): domain logic lives in `src/core/` (debts, payments, thread, briefing, access codes, name lookup), shared by the MCP tools in `src/mcp/debt-tools.ts` and the debt page `src/web/debtor.tsx` at `/d/<token>`. Errors the person can fix are `DomainError`s with plain messages. Every write also appends to `debt_events`, the timeline.
 - **Built for assistants:** tool results carry `now` (today in the user's timezone) and `nextSteps`; debts can be addressed by `person` name; `requestId`/`confirmDuplicate` stop repeats. Language guidance is shared text in `src/mcp/context.ts`.
+- **Reminders** (Milestone 3): `src/core/reminders.ts`, fired by the `scheduled()` handler every 15 minutes (`src/cron.ts`). Indebtio never contacts the other person: a due reminder becomes a *nudge* the user sends themselves from the share page `/n/<id>`. The server enforces one active reminder per debt, at most one nudge per debt per 7 days, 08:00–21:00 local time, and pauses on disputes and abuse reports. Debt links are stored encrypted (`LINK_KEY`) so `{link}` can be filled in; codes stay hash-only.
+- **Web Push** is hand-rolled in `src/core/push.ts` (VAPID JWT + RFC 8291 aes128gcm) with WebCrypto, no library. Browsers subscribe from the account page (`public/js/push.js`, service worker `public/sw.js`).
 - **English only:** pages, results and errors are English, with no i18n layer. The assistant speaks the user's language and drafts messages in it.
 - **Data access** is plain SQL over D1 in `src/db/*.ts` (no ORM). Schema changes go in numbered files in `apps/worker/migrations/`; never edit a merged migration.
 

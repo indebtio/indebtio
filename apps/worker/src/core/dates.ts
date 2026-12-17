@@ -30,3 +30,50 @@ export function addInterval(date: string, unit: "day" | "month", count: number):
 	d.setUTCDate(Math.min(day, lastDay));
 	return d.toISOString().slice(0, 10);
 }
+
+/** Checks a time of day like 09:00 and returns it as HH:MM. */
+export function clockTime(value: string, label = "time"): string {
+	const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
+	if (!match) throw new DomainError(`The ${label} must be a time like 09:00.`);
+	return `${match[1]!.padStart(2, "0")}:${match[2]}`;
+}
+
+/** The wall-clock date and time of an instant in a timezone. */
+export function localDateTime(instant: Date, timeZone: string): { date: string; time: string } {
+	const parts = Object.fromEntries(
+		new Intl.DateTimeFormat("en-CA", {
+			timeZone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			hourCycle: "h23",
+		})
+			.formatToParts(instant)
+			.map((p) => [p.type, p.value]),
+	);
+	return {
+		date: `${parts.year}-${parts.month}-${parts.day}`,
+		time: `${parts.hour}:${parts.minute}`,
+	};
+}
+
+/**
+ * The instant when it's `time` on `date` in `timeZone`, as an ISO string.
+ * Tries the zone's offsets from either side of the day; on a daylight-saving
+ * change, a repeated time takes the first one and a skipped time lands just after.
+ */
+export function zonedInstant(date: string, time: string, timeZone: string): string {
+	const wanted = Date.parse(`${date}T${time}:00Z`);
+	const offsetAt = (instant: number) => {
+		const local = localDateTime(new Date(instant), timeZone);
+		return Date.parse(`${local.date}T${local.time}:00Z`) - instant;
+	};
+	const candidates = [
+		wanted - offsetAt(wanted - 12 * 3_600_000),
+		wanted - offsetAt(wanted + 12 * 3_600_000),
+	];
+	const exact = candidates.filter((c) => c + offsetAt(c) === wanted);
+	return new Date(exact.length ? Math.min(...exact) : Math.max(...candidates)).toISOString();
+}

@@ -4,7 +4,7 @@
  */
 import { randomId } from "../crypto.ts";
 import type { User } from "../db/users.ts";
-import { issueAccess } from "./access.ts";
+import { issueAccess, type Links } from "./access.ts";
 import { isoDate, today } from "./dates.ts";
 import { DomainError, notFound } from "./errors.ts";
 import { event, type EventRow } from "./events.ts";
@@ -30,6 +30,8 @@ export interface DebtRow {
 	close_reason: string | null;
 	closed_at: string | null;
 	request_id: string | null;
+	/** Set when the other person reports abuse; reminders pause. */
+	abuse_reported_at: string | null;
 	created_at: string;
 	updated_at: string;
 }
@@ -127,12 +129,7 @@ export interface CreateDebtInput {
 /** How far back a near-identical record counts as a likely repeat. */
 export const REPEAT_WINDOW = "-10 minutes";
 
-export async function createDebt(
-	db: D1Database,
-	user: User,
-	input: CreateDebtInput,
-	baseUrl: string,
-) {
+export async function createDebt(db: D1Database, user: User, input: CreateDebtInput, links: Links) {
 	const currency = (input.currency ?? user.home_currency ?? "").toUpperCase();
 	if (!currency) {
 		throw new DomainError("Which currency? The account has no home currency yet.");
@@ -205,7 +202,7 @@ export async function createDebt(
 	// Only money owed to the user gets a page to share; the user's own debts stay private.
 	let access: { url: string; code: string } | null = null;
 	if (input.direction === "owed_to_me") {
-		const issued = await issueAccess(db, id, baseUrl);
+		const issued = await issueAccess(db, id, links);
 		statements.push(issued.statement);
 		access = { url: issued.url, code: issued.code };
 	}
@@ -379,13 +376,13 @@ export async function regenerateAccess(
 	db: D1Database,
 	userId: string,
 	debtId: string,
-	baseUrl: string,
+	links: Links,
 ) {
 	const debt = await getDebt(db, userId, debtId);
 	if (debt.direction !== "owed_to_me") {
 		throw new DomainError("Only money owed to you has a debt page to share.");
 	}
-	const issued = await issueAccess(db, debt.id, baseUrl);
+	const issued = await issueAccess(db, debt.id, links);
 	await db.batch([issued.statement, event(db, debt.id, "access_regenerated", "creditor", {})]);
 	return { url: issued.url, code: issued.code };
 }

@@ -35,7 +35,13 @@ export function Wordmark(props: { href?: string }) {
  * The page frame. During a sign-in or consent flow the wordmark is not a link, so nobody
  * leaves the flow by accident; elsewhere it goes to indebtio.com.
  */
-export function Layout(props: { title: string; inFlow?: boolean; children: Child }) {
+export function Layout(props: {
+	title: string;
+	inFlow?: boolean;
+	/** Extra scripts from /js, loaded deferred. */
+	scripts?: string[];
+	children: Child;
+}) {
 	return (
 		<>
 			{raw("<!DOCTYPE html>")}
@@ -60,6 +66,9 @@ export function Layout(props: { title: string; inFlow?: boolean; children: Child
 					<link rel="stylesheet" href="/brand/brand.css" />
 					<link rel="stylesheet" href="/css/app.css" />
 					<script src="/js/auth.js" defer />
+					{props.scripts?.map((src) => (
+						<script src={src} defer />
+					))}
 				</head>
 				<body>
 					<header class="app-header on-brand">
@@ -256,13 +265,17 @@ export function AccountPage(props: {
 	recoveryCodesLeft: number;
 	google: boolean;
 	notice?: string;
+	/** The VAPID public key, for turning on notifications. */
+	pushKey: string;
+	notificationDevices: number;
 }) {
 	const low = props.recoveryCodesLeft <= 2;
 	return (
-		<Layout title="Your account">
+		<Layout title="Your account" scripts={["/js/push.js"]}>
 			<h1>Hi {props.user.display_name}</h1>
 			<p class="lede">
-				Everything else happens in your AI assistant. This page only manages how you sign in.
+				Everything else happens in your AI assistant. This page manages how you sign in and get
+				notifications.
 			</p>
 			{props.notice && (
 				<p class="notice" role="status">
@@ -296,6 +309,27 @@ export function AccountPage(props: {
 						</button>
 					</form>
 				</details>
+			</section>
+			<section class="section" aria-labelledby="push-title" data-push data-key={props.pushKey}>
+				<h2 id="push-title">Notifications</h2>
+				<p>
+					Get a notification when a reminder is due, with your message ready to send, and when
+					someone answers on a debt page.
+				</p>
+				<dl class="facts">
+					<Fact name="Devices with notifications" value={props.notificationDevices} />
+				</dl>
+				<p class="notice" role="status" data-push-status hidden />
+				<p class="notice" data-push-ios hidden>
+					On iPhone, notifications work once indebt.io is on your Home Screen: tap Share, then Add
+					to Home Screen, then open Indebtio from there and come back to this page.
+				</p>
+				<button type="button" class="wide" data-push-on>
+					Turn on notifications on this device
+				</button>
+				<button type="button" class="secondary wide" data-push-off hidden>
+					Turn off notifications on this device
+				</button>
 			</section>
 			<form class="section" method="post" action="/auth/logout">
 				<button type="submit" class="secondary wide">
@@ -383,6 +417,77 @@ export function ErrorPage(props: { message: string }) {
 				Close this window, go back to your assistant and start connecting again. If it keeps
 				happening, the <a href="https://indebtio.com/#connect">setup steps</a> may help.
 			</p>
+		</Layout>
+	);
+}
+
+/** The page a reminder notification opens: the message, ready to copy or share. */
+export function NudgePage(props: {
+	nudgeId: string;
+	direction: "owed_to_me" | "owed_by_me";
+	name: string;
+	balance: string;
+	text: string;
+	linkMissing: boolean;
+	sentAt: string | null;
+}) {
+	const { name, text } = props;
+	const toMe = props.direction === "owed_to_me";
+	const encoded = encodeURIComponent(text);
+	return (
+		<Layout title={toMe ? `Nudge ${name}` : `You owe ${name}`} scripts={["/js/share.js"]}>
+			<h1>{toMe ? `Time to nudge ${name}` : `Reminder: you owe ${name}`}</h1>
+			<p class="lede">
+				{toMe
+					? `About ${props.balance}. Send this from your own chat app; Indebtio doesn't send anything for you.`
+					: `${props.balance} is left to pay. Here's the note you asked for.`}
+			</p>
+			{props.sentAt && (
+				<p class="notice done" role="status">
+					Marked as sent.
+				</p>
+			)}
+			{props.linkMissing && (
+				<p class="notice warn">
+					The debt page link can't be filled in for this one. Ask your assistant for a new link and
+					code for {name}, and add them to the message.
+				</p>
+			)}
+			<div class="field">
+				<label for="message">{toMe ? `Your message to ${name}` : "Your note"}</label>
+				<textarea id="message" class="input" rows={6} readonly data-message>
+					{text}
+				</textarea>
+			</div>
+			<p class="notice" role="status" data-share-status hidden />
+			{toMe && (
+				<div class="share-actions">
+					<button type="button" class="primary" data-copy>
+						Copy message
+					</button>
+					<button type="button" class="secondary" data-share hidden>
+						Share…
+					</button>
+					<a class="button secondary" href={`https://wa.me/?text=${encoded}`} rel="noopener">
+						WhatsApp
+					</a>
+					<a class="button secondary" href={`sms:?&body=${encoded}`}>
+						Text message
+					</a>
+				</div>
+			)}
+			{!props.sentAt && (
+				<form method="post" action={`/n/${props.nudgeId}/sent`} class="section">
+					<button type="submit" class={toMe ? "secondary wide" : "primary wide"}>
+						{toMe ? "I've sent it" : "Done"}
+					</button>
+					<p class="hint">
+						{toMe
+							? "Mark it sent once you've sent it, so your assistant doesn't remind you again."
+							: "Your assistant stops showing this once it's marked done."}
+					</p>
+				</form>
+			)}
 		</Layout>
 	);
 }

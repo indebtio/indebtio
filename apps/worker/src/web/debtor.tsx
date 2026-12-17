@@ -24,6 +24,7 @@ import {
 import { DomainError } from "../core/errors.ts";
 import type { EventRow } from "../core/events.ts";
 import { formatMoney } from "../core/money.ts";
+import { notifyUser, pushConfig, type PushMessage } from "../core/push.ts";
 import { listPayments, reportPayment, type PaymentRow } from "../core/payments.ts";
 import {
 	acknowledge,
@@ -235,8 +236,41 @@ debtor.post("/:token/:action", async (c) => {
 		if (!(error instanceof DomainError)) throw error;
 		return render(c, loaded, { formError: { action, message: error.message }, values }, 400);
 	}
+	const news = notification(action, debt, values);
+	if (news) {
+		c.executionCtx.waitUntil(notifyUser(db, pushConfig(c.env), debt.user_id, news));
+	}
 	return c.redirect(`/d/${loaded.token}?done=${action}`, 303);
 });
+
+/** The push notification the creditor gets for what the other person did. Details wait in the briefing. */
+function notification(
+	action: Action,
+	debt: DebtWithBalance,
+	values: Record<string, string>,
+): PushMessage | null {
+	const name = debt.counterparty_name;
+	const tag = `debt-${debt.id}`;
+	const ask = "Ask your assistant what's new.";
+	switch (action) {
+		case "acknowledge":
+			return { title: `${name} confirmed what they owe`, body: ask, tag };
+		case "payment":
+			return {
+				title: `${name} says they've paid`,
+				body: `${values.amount ?? ""} ${debt.currency}. Confirm it with your assistant once you see it.`,
+				tag,
+			};
+		case "plan":
+			return { title: `${name} suggested a payment plan`, body: ask, tag };
+		case "dispute":
+			return { title: `${name} says something's wrong`, body: ask, tag };
+		case "message":
+			return { title: `New message from ${name}`, body: ask, tag };
+		default:
+			return null;
+	}
+}
 
 /** The exact sentence the debtor confirms; it is stored with the acknowledgment. */
 function confirmWording(debt: DebtWithBalance): string {

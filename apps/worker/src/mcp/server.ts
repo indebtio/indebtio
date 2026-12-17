@@ -2,7 +2,9 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getUser, updateUser, type User } from "../db/users.ts";
+import { countSubscriptions } from "../core/push.ts";
 import { registerDebtTools } from "./debt-tools.ts";
+import { registerReminderTools } from "./reminder-tools.ts";
 import { LANGUAGE, requireWrite, result, userId, type ToolContext } from "./context.ts";
 
 export type { AuthProps } from "./context.ts";
@@ -18,6 +20,8 @@ Dates. Every result has "now": today's date, weekday and timezone where the user
 Finding debts. Tools that act on a debt take its debtId or, instead, person: the other person's name as the user says it. If several debts match, the error lists them; ask the user which one, don't guess.
 
 Repeats. When you record a debt or a payment, pass a requestId you make up (any unique string) and reuse it if you retry the same call, so nothing is recorded twice. If a tool says something looks like a repeat, check with the user before calling again with confirmDuplicate: true.
+
+Reminders. Indebtio never contacts the other person. schedule_reminder stores a message the user approved; when it comes due, the user gets a push notification and the message waits in get_briefing, ready to send from their own chat app. Mark it sent with mark_reminder_sent once they have.
 
 Next steps. Many results include nextSteps: what to do or offer next, most important first. Follow them unless the user wants something else.
 
@@ -56,14 +60,15 @@ export function createServer(): McpServer {
 		{
 			title: "Get account",
 			description:
-				"Returns the signed-in user's Indebtio account: name, home currency, country, timezone, language and how long closed debts are kept. onboardingComplete is false until currency, country and timezone are set.",
+				"Returns the signed-in user's Indebtio account: name, home currency, country, timezone, how long closed debts are kept, and on how many devices push notifications are on. onboardingComplete is false until currency, country and timezone are set.",
 			inputSchema: z.object({}),
 			annotations: { readOnlyHint: true },
 		},
 		async () => {
 			const user = await getUser(env.DB, userId());
 			if (!user) throw new Error("Account not found");
-			return result(accountView(user), user);
+			const devices = await countSubscriptions(env.DB, user.id);
+			return result({ ...accountView(user), notificationDevices: devices }, user);
 		},
 	);
 
@@ -120,5 +125,6 @@ export function createServer(): McpServer {
 	);
 
 	registerDebtTools(server);
+	registerReminderTools(server);
 	return server;
 }

@@ -9,17 +9,19 @@ import { balanceMinor, listDebts } from "./debts.ts";
 import { eventView, type EventRow } from "./events.ts";
 import { formatMoney, toDecimal } from "./money.ts";
 import { paymentView, type PaymentRow } from "./payments.ts";
+import { dueNudges } from "./reminders.ts";
+import type { Links } from "./access.ts";
 
 /** Debtor actions worth reporting. Their messages are listed in full under newMessages. */
 const NEWS = ["acknowledged", "payment_reported", "plan_proposed", "disputed", "abuse_report"];
 
-export async function getBriefing(db: D1Database, user: User) {
+export async function getBriefing(db: D1Database, user: User, links: Links) {
 	const now = new Date().toISOString();
 	const since = user.briefing_seen_at;
 	const day = today(user.timezone);
 	const soon = addInterval(day, "day", 7);
 
-	const [debts, news, messages, pending, proposed] = await Promise.all([
+	const [debts, news, messages, pending, proposed, remindersDue] = await Promise.all([
 		listDebts(db, user.id, { status: "open" }),
 		db
 			.prepare(
@@ -65,6 +67,7 @@ export async function getBriefing(db: D1Database, user: User) {
 				counterparty_name: string;
 				currency: string;
 			}>(),
+		dueNudges(db, links, user.id),
 	]);
 
 	// Totals per currency for open debts, both ways.
@@ -87,6 +90,7 @@ export async function getBriefing(db: D1Database, user: User) {
 	const briefing = {
 		since,
 		today: day,
+		remindersDue,
 		news: news.results.map((row) => ({
 			debtId: row.debt_id,
 			counterpartyName: row.counterparty_name,
