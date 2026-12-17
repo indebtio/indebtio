@@ -15,7 +15,9 @@ function Layout(props: { title: string; children: Child }) {
 				<meta name="robots" content="noindex" />
 				<meta name="referrer" content="same-origin" />
 				<title>{`${props.title} · Indebtio`}</title>
+				<link rel="icon" href="/favicon.ico" sizes="48x48" />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+				<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 				<link
 					rel="preload"
 					href="/brand/fonts/ibm-plex-sans-latin-400-normal.woff2"
