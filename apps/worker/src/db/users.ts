@@ -6,8 +6,9 @@ export interface User {
 	home_currency: string | null;
 	country: string | null;
 	timezone: string | null;
-	locale: string | null;
 	retention_months: 3 | 12 | 36;
+	/** When get_briefing last ran; its news starts after this. */
+	briefing_seen_at: string | null;
 	created_at: string;
 	updated_at: string;
 }
@@ -22,10 +23,7 @@ export interface PasskeyCredential {
 }
 
 export type ProfileUpdate = Partial<
-	Pick<
-		User,
-		"display_name" | "home_currency" | "country" | "timezone" | "locale" | "retention_months"
-	>
+	Pick<User, "display_name" | "home_currency" | "country" | "timezone" | "retention_months">
 >;
 
 export async function getUser(db: D1Database, id: string): Promise<User | null> {

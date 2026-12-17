@@ -289,7 +289,7 @@ button[aria-busy="true"] {
 
 /*
  * The ledger line: a name, a dotted leader and a right-aligned amount.
- * <p class="ledger"><span class="ledger-name">Lars</span><span class="ledger-amount">2.000,00 DKK</span></p>
+ * <p class="ledger"><span class="ledger-name">Tom</span><span class="ledger-amount">200.00 EUR</span></p>
  */
 .ledger {
 	display: flex;

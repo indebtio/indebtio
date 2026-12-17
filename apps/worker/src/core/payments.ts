@@ -1,0 +1,283 @@
+/**
+ * Payments. The creditor's own reports count at once; the debtor's wait for
+ * the creditor to confirm them. When the balance reaches zero the debt is
+ * marked settled.
+ */
+import { randomId } from "../crypto.ts";
+import type { User } from "../db/users.ts";
+import { addInterval, isoDate, today } from "./dates.ts";
+import {
+	balanceMinor,
+	closeStatement,
+	getDebt,
+	OPEN_STATUSES,
+	REPEAT_WINDOW,
+	type DebtWithBalance,
+} from "./debts.ts";
+import { DomainError, notFound } from "./errors.ts";
+import { event, type Actor } from "./events.ts";
+import { formatMoney, moneyView, toMinor } from "./money.ts";
+
+export interface PaymentRow {
+	id: string;
+	debt_id: string;
+	reported_by: "creditor" | "debtor";
+	amount_minor: number;
+	currency: string;
+	fx_rate: number | null;
+	converted_minor: number;
+	paid_on: string;
+	note: string | null;
+	status: "pending" | "confirmed" | "rejected";
+	request_id: string | null;
+	created_at: string;
+	decided_at: string | null;
+}
+
+export function paymentView(payment: PaymentRow) {
+	return {
+		id: payment.id,
+		reportedBy: payment.reported_by,
+		amount: moneyView(payment.amount_minor, payment.currency),
+		paidOn: payment.paid_on,
+		note: payment.note,
+		status: payment.status,
+		reportedAt: payment.created_at,
+		decidedAt: payment.decided_at,
+	};
+}
+
+export interface PaymentInput {
+	amount: string;
+	currency?: string;
+	paidOn?: string;
+	note?: string;
+	/** Makes retries safe: a second call with the same id returns the first payment. */
+	requestId?: string;
+	/** Records it even if it looks like a repeat. */
+	confirmDuplicate?: boolean;
+}
+
+/** Checks a payment against the debt and returns it in minor units. */
+function parsePayment(debt: DebtWithBalance, input: PaymentInput, timeZone?: string | null) {
+	if (!OPEN_STATUSES.includes(debt.status)) {
+		throw new DomainError(`This debt is already ${debt.status.replace("_", " ")}.`);
+	}
+	const currency = (input.currency ?? debt.currency).toUpperCase();
+	if (currency !== debt.currency) {
+		// Conversion at the ECB rate arrives with the exchange-rate milestone.
+		throw new DomainError(
+			`This debt is in ${debt.currency}. Record the payment in ${debt.currency}; payments in other currencies aren't supported yet.`,
+		);
+	}
+	const amountMinor = toMinor(input.amount, currency);
+	const balance = balanceMinor(debt);
+	if (amountMinor > balance) {
+		throw new DomainError(
+			`That's more than what's left to pay (${formatMoney(balance, debt.currency)}).`,
+		);
+	}
+	const day = today(timeZone);
+	const paidOn = input.paidOn ? isoDate(input.paidOn, "payment date") : day;
+	if (paidOn < debt.lent_on) throw new DomainError("The payment date is before the debt began.");
+	// Without the person's timezone (the debt page), allow for being a day ahead of UTC.
+	if (paidOn > (timeZone ? day : addInterval(day, "day", 1))) {
+		throw new DomainError(`The payment date ${paidOn} is in the future; today is ${day}.`);
+	}
+	const note = input.note?.trim().slice(0, 280) || null;
+	return { amountMinor, currency, paidOn, note };
+}
+
+/** Statements that settle the debt if `paidMinor` covers it. */
+function settleIfPaid(
+	db: D1Database,
+	debt: DebtWithBalance,
+	paidMinor: number,
+	actor: Actor,
+): D1PreparedStatement[] {
+	if (debt.paid_minor + paidMinor < debt.amount_minor) return [];
+	return [
+		closeStatement(db, debt.id, "settled", "Paid in full"),
+		event(db, debt.id, "closed", actor === "debtor" ? "system" : actor, {
+			outcome: "settled",
+			reason: "Paid in full",
+		}),
+	];
+}
+
+/** A payment the creditor reports. It counts at once. */
+export async function recordPayment(
+	db: D1Database,
+	user: User,
+	debtId: string,
+	input: PaymentInput,
+) {
+	const debt = await getDebt(db, user.id, debtId);
+	if (input.requestId) {
+		const earlier = await db
+			.prepare("SELECT * FROM payments WHERE debt_id = ? AND request_id = ?")
+			.bind(debt.id, input.requestId)
+			.first<PaymentRow>();
+		if (earlier) return { payment: earlier, debt, repeated: true };
+	}
+	const payment = parsePayment(debt, input, user.timezone);
+	if (!input.confirmDuplicate) await checkRepeat(db, debt, payment.amountMinor);
+	const id = randomId();
+	await db.batch([
+		db
+			.prepare(
+				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
+				   paid_on, note, status, request_id, decided_at)
+				 VALUES (?, ?, 'creditor', ?, ?, ?, ?, ?, 'confirmed', ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+			)
+			.bind(
+				id,
+				debt.id,
+				payment.amountMinor,
+				payment.currency,
+				payment.amountMinor,
+				payment.paidOn,
+				payment.note,
+				input.requestId ?? null,
+			),
+		event(db, debt.id, "payment_recorded", "creditor", {
+			paymentId: id,
+			amountMinor: payment.amountMinor,
+			paidOn: payment.paidOn,
+		}),
+		...settleIfPaid(db, debt, payment.amountMinor, "creditor"),
+	]);
+	return {
+		payment: await getPayment(db, id),
+		debt: await getDebt(db, user.id, debt.id),
+		repeated: false,
+	};
+}
+
+/**
+ * Two likely repeats: the other person already reported this payment on the
+ * debt page (it should be confirmed, not recorded again), or the user recorded
+ * the same amount minutes ago.
+ */
+async function checkRepeat(db: D1Database, debt: DebtWithBalance, amountMinor: number) {
+	const { results } = await db
+		.prepare(
+			`SELECT * FROM payments WHERE debt_id = ? AND amount_minor = ?
+			   AND (status = 'pending' OR (reported_by = 'creditor' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)))
+			 ORDER BY created_at DESC`,
+		)
+		.bind(debt.id, amountMinor, REPEAT_WINDOW)
+		.all<PaymentRow>();
+	const amount = formatMoney(amountMinor, debt.currency);
+	const pending = results.find((p) => p.status === "pending");
+	if (pending) {
+		throw new DomainError(
+			`${debt.counterparty_name} already reported a payment of ${amount} (paid ${pending.paid_on}) that's waiting for the user to confirm it (paymentId ${pending.id}). If it's the same payment, confirm it with respond_to_payment instead. If it's a different one, call again with confirmDuplicate: true.`,
+		);
+	}
+	const recent = results[0];
+	if (recent) {
+		throw new DomainError(
+			`This looks like a repeat: a payment of ${amount} on this debt was recorded a few minutes ago (paymentId ${recent.id}). If the user means a second payment, call again with confirmDuplicate: true. Otherwise there's nothing to do.`,
+		);
+	}
+}
+
+/** A payment the debtor reports on the debt page. It waits for the creditor. */
+export async function reportPayment(db: D1Database, debt: DebtWithBalance, input: PaymentInput) {
+	if (debt.direction !== "owed_to_me") throw notFound();
+	const payment = parsePayment(debt, input);
+	const id = randomId();
+	await db.batch([
+		db
+			.prepare(
+				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
+				   paid_on, note, status)
+				 VALUES (?, ?, 'debtor', ?, ?, ?, ?, ?, 'pending')`,
+			)
+			.bind(
+				id,
+				debt.id,
+				payment.amountMinor,
+				payment.currency,
+				payment.amountMinor,
+				payment.paidOn,
+				payment.note,
+			),
+		event(db, debt.id, "payment_reported", "debtor", {
+			paymentId: id,
+			amountMinor: payment.amountMinor,
+			paidOn: payment.paidOn,
+		}),
+	]);
+	return getPayment(db, id);
+}
+
+/** The creditor confirms or rejects a payment the debtor reported. */
+export async function respondToPayment(
+	db: D1Database,
+	userId: string,
+	paymentId: string,
+	decision: "confirm" | "reject",
+	reason?: string,
+) {
+	const payment = await db
+		.prepare(
+			`SELECT p.* FROM payments p JOIN debts d ON d.id = p.debt_id WHERE p.id = ? AND d.user_id = ?`,
+		)
+		.bind(paymentId, userId)
+		.first<PaymentRow>();
+	if (!payment) throw notFound("payment");
+	if (payment.status !== "pending")
+		throw new DomainError(`This payment is already ${payment.status}.`);
+	const debt = await getDebt(db, userId, payment.debt_id);
+	const note = reason?.trim().slice(0, 280) || null;
+	const statements = [
+		db
+			.prepare(
+				"UPDATE payments SET status = ?, decided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+			)
+			.bind(decision === "confirm" ? "confirmed" : "rejected", payment.id),
+		event(
+			db,
+			debt.id,
+			decision === "confirm" ? "payment_confirmed" : "payment_rejected",
+			"creditor",
+			{
+				paymentId: payment.id,
+				amountMinor: payment.converted_minor,
+				reason: note,
+			},
+		),
+	];
+	if (decision === "confirm") {
+		if (!OPEN_STATUSES.includes(debt.status)) {
+			throw new DomainError(`This debt is already ${debt.status.replace("_", " ")}.`);
+		}
+		if (payment.converted_minor > balanceMinor(debt)) {
+			throw new DomainError(
+				`That's more than what's left to pay (${formatMoney(balanceMinor(debt), debt.currency)}). Reject it, or correct the debt's total first.`,
+			);
+		}
+		statements.push(...settleIfPaid(db, debt, payment.converted_minor, "creditor"));
+	}
+	await db.batch(statements);
+	return { payment: await getPayment(db, payment.id), debt: await getDebt(db, userId, debt.id) };
+}
+
+export async function getPayment(db: D1Database, id: string): Promise<PaymentRow> {
+	const payment = await db
+		.prepare("SELECT * FROM payments WHERE id = ?")
+		.bind(id)
+		.first<PaymentRow>();
+	if (!payment) throw notFound("payment");
+	return payment;
+}
+
+export async function listPayments(db: D1Database, debtId: string): Promise<PaymentRow[]> {
+	const { results } = await db
+		.prepare("SELECT * FROM payments WHERE debt_id = ? ORDER BY paid_on, created_at")
+		.bind(debtId)
+		.all<PaymentRow>();
+	return results;
+}

@@ -11,7 +11,7 @@ import type { User } from "../db/users.ts";
 export type ConnectingClient = { name: string; domain?: string };
 
 /** The coin mark (packages/brand/mark.svg) and the name. */
-function Wordmark(props: { href?: string }) {
+export function Wordmark(props: { href?: string }) {
 	const mark = (
 		<svg class="wordmark-mark" viewBox="0 0 64 64" aria-hidden="true">
 			<path d="M30 8A20 20 0 0 0 30 48Z" />
@@ -35,7 +35,7 @@ function Wordmark(props: { href?: string }) {
  * The page frame. During a sign-in or consent flow the wordmark is not a link, so nobody
  * leaves the flow by accident; elsewhere it goes to indebtio.com.
  */
-function Layout(props: { title: string; inFlow?: boolean; children: Child }) {
+export function Layout(props: { title: string; inFlow?: boolean; children: Child }) {
 	return (
 		<>
 			{raw("<!DOCTYPE html>")}

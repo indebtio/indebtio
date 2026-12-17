@@ -20,7 +20,7 @@ Indebtio records money owed in both directions, schedules kind reminders, and gi
 
 ## Positioning
 
-**It lives in your AI assistant.** There's no app to learn: you tell your assistant *"Lars borrowed 2,000 kr. today, remind him gently on the 1st"*, and the assistant records it and handles the nudges through Indebtio's MCP tools. Free, private (EU-hosted, debtor stored by display name only) and open source (AGPL-3.0) support that claim, but aren't the headline.
+**It lives in your AI assistant.** There's no app to learn: you tell your assistant *"Tom borrowed €200 today, remind him gently on the 1st"*, and the assistant records it and handles the nudges through Indebtio's MCP tools. Free, private (EU-hosted, debtor stored by display name only) and open source (AGPL-3.0) support that claim, but aren't the headline.
 
 ## Operating Context
 
@@ -28,7 +28,7 @@ Indebtio records money owed in both directions, schedules kind reminders, and gi
 - **Reminders** are sent by the creditor themselves: Indebtio prompts them with web push and hands over a drafted message plus the debt link to paste into WhatsApp, iMessage or similar.
 - **Debtors** open `indebt.io/d/<token>` on their phone, usually from a chat app, and need a 6-digit code to act.
 - **Domains:** indebtio.com is the landing page and docs; indebt.io is the app.
-- **Languages:** English and Danish at launch, built to add more.
+- **Language:** English only.
 
 ## Capabilities and Constraints
 

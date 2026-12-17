@@ -300,3 +300,101 @@ details.section {
 		columns: 1;
 	}
 }
+
+/* ---------------------------------------------------------------------------
+ * The debt page (/d/<token>)
+ * ------------------------------------------------------------------------- */
+
+.notice.done {
+	border-color: var(--focus);
+}
+
+.debt-summary {
+	display: grid;
+	gap: var(--space-2);
+	margin-block: var(--space-5) var(--space-2);
+}
+
+.ledger.big {
+	margin: 0;
+	font-size: var(--step-1);
+}
+
+.ledger.big > .ledger-amount {
+	font-weight: 500;
+}
+
+/* Answer panels: four equal choices, one opened at a time by the person. */
+.answers {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.answers > details {
+	border: 1px solid var(--rule-strong);
+	border-radius: var(--radius);
+	padding-inline: var(--space-4);
+}
+
+.answers > details > summary {
+	padding-block: var(--space-3);
+}
+
+.answers > details > form {
+	padding-bottom: var(--space-4);
+}
+
+.history,
+.installments {
+	display: grid;
+	gap: var(--space-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--step--1);
+}
+
+.history > li {
+	display: grid;
+	grid-template-columns: 7.5rem minmax(0, 1fr);
+	gap: var(--space-3);
+}
+
+.history time {
+	color: var(--ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.history p {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.history .message > div {
+	display: grid;
+	gap: var(--space-1);
+}
+
+.installments > li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto 6.5rem;
+	gap: var(--space-3);
+	align-items: baseline;
+}
+
+.installments .installment-status {
+	color: var(--ink-2);
+	text-align: right;
+}
+
+.installments .overdue .installment-status {
+	color: var(--ink);
+	font-weight: 500;
+}
+
+@media (max-width: 30rem) {
+	.history > li {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+}
