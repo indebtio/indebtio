@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><style>.bg{fill:#111113}.ink{stroke:#fff}@media (prefers-color-scheme:dark){.bg{fill:#ececee}.ink{stroke:#0f0f10}}</style><rect class="bg" width="32" height="32" rx="6"/><path class="ink" d="M8 12h16M8 20h9" stroke-width="2.5" stroke-linecap="round"/><path d="M21 20h3" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+	<rect width="512" height="512" fill="#002b1f"/>
+	<g fill="#fff">
+		<path fill-rule="evenodd" d="M256 101C241 110 226 116 210 117V140C210 168 228 186 256 198C284 186 301 168 301 140V117C286 116 271 110 256 101ZM257 113C268 118 279 122 290 124V140C290 160 278 175 257 186Z"/>
+		<path d="M200 232L274 220C282 219 288 222 288 230V368C288 380 296 386 311 386V411H202V386C217 386 226 380 226 368V284C226 266 218 258 201 257Z"/>
+	</g>
+</svg>
