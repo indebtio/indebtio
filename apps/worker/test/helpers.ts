@@ -76,11 +76,53 @@ export async function connect(name: string, grant: string[]): Promise<string> {
 	return (await connectSession(name, grant)).token;
 }
 
+/** Runs /authorize for an existing browser and returns the response (consent page or redirect). */
+export async function authorize(browser: Browser, clientId: string, scope: string) {
+	const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+	const challenge = base64url(
+		new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
+	);
+	const url = `/authorize?${new URLSearchParams({
+		response_type: "code",
+		client_id: clientId,
+		redirect_uri: "https://assistant.example/callback",
+		scope,
+		state: "xyz",
+		code_challenge: challenge,
+		code_challenge_method: "S256",
+		resource: `${BASE}/mcp`,
+	}).toString()}`;
+	return { response: await browser.fetch(url), verifier };
+}
+
+/** Exchanges an authorization code for an access token and returns its granted scope. */
+export async function exchange(clientId: string, location: string, verifier: string) {
+	const code = new URL(location).searchParams.get("code")!;
+	const response = await exports.default.fetch(
+		new Request(`${BASE}/oauth/token`, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({
+				grant_type: "authorization_code",
+				code,
+				redirect_uri: "https://assistant.example/callback",
+				client_id: clientId,
+				code_verifier: verifier,
+				resource: `${BASE}/mcp`,
+			}),
+		}),
+	);
+	expect(response.status).toBe(200);
+	return (await response.json()) as { access_token: string; scope: string };
+}
+
 /** Like connect, and also returns the signed-in browser and the user's id. */
 export async function connectSession(
 	name: string,
 	grant: string[],
-): Promise<{ token: string; browser: Browser; userId: string }> {
+	/** What the client asks for. MCP clients such as Claude ask only for "read". */
+	requested = "read write",
+): Promise<{ token: string; browser: Browser; userId: string; clientId: string }> {
 	const user = await createUser(env.DB, name);
 	const [code] = await regenerateRecoveryCodes(env.DB, user.id);
 
@@ -108,7 +150,7 @@ export async function connectSession(
 		response_type: "code",
 		client_id: clientId,
 		redirect_uri: "https://assistant.example/callback",
-		scope: "read write",
+		scope: requested,
 		state: "xyz",
 		code_challenge: challenge,
 		code_challenge_method: "S256",
@@ -178,7 +220,7 @@ export async function connectSession(
 	);
 	expect(tokenResponse.status).toBe(200);
 	const { access_token: token } = (await tokenResponse.json()) as { access_token: string };
-	return { token, browser, userId: user.id };
+	return { token, browser, userId: user.id, clientId };
 }
 
 /** Calls one MCP tool and returns its structured result; fails the test on a tool error. */

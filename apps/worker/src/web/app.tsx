@@ -411,18 +411,25 @@ app.get("/authorize", async (c) => {
 			const here = new URL(c.req.url);
 			return c.redirect(`/login?next=${encodeURIComponent(here.pathname + here.search)}`);
 		}
+		// MCP clients ask for the scopes the resource requires, which is only "read",
+		// so "write" would never be offered. Offer it anyway; the user can untick it.
+		const offered = authRequest.scope.includes("write")
+			? authRequest
+			: { ...authRequest, scope: [...authRequest.scope, "write"] };
 		const remember = { secret: c.env.CONSENT_SECRET, subject: user.id };
-		if (await oauth.isConsentRemembered(c.req.raw, authRequest, remember)) {
+		// A remembered approval skips this page only if it covered everything offered.
+		// An older read-only approval shows the page again, so the user can allow changes.
+		if (await oauth.isConsentRemembered(c.req.raw, offered, remember)) {
 			const { redirectTo } = await oauth.completeAuthorization({
 				request: authRequest,
 				userId: user.id,
 				metadata: {},
-				scope: authRequest.scope,
+				scope: offered.scope,
 				props: { userId: user.id },
 			});
 			return c.redirect(redirectTo);
 		}
-		const details = await oauth.describeConsent(authRequest);
+		const details = await oauth.describeConsent(offered);
 		const consent = await oauth.beginConsent(authRequest);
 		const response = await c.html(
 			<ConsentPage details={details} handle={consent.handle} user={user} />,
