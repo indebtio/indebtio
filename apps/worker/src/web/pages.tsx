@@ -1,56 +1,92 @@
 /** @jsxImportSource hono/jsx */
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
+import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { User } from "../db/users.ts";
 
 // Hono's JSX escapes every interpolated value, which matters on the consent
 // page: client names and scopes come from whoever registered the client.
 
-function Layout(props: { title: string; children: Child }) {
-	return (
-		<html lang="en">
-			<head>
-				<meta charset="utf-8" />
-				<meta name="viewport" content="width=device-width, initial-scale=1" />
-				<meta name="robots" content="noindex" />
-				<meta name="referrer" content="same-origin" />
-				<title>{`${props.title} · Indebtio`}</title>
-				<link rel="icon" href="/favicon.ico" sizes="48x48" />
-				<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-				<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-				<link
-					rel="preload"
-					href="/brand/fonts/ibm-plex-sans-latin-400-normal.woff2"
-					as="font"
-					type="font/woff2"
-					crossorigin=""
-				/>
-				<link rel="stylesheet" href="/brand/brand.css" />
-				<link rel="stylesheet" href="/css/app.css" />
-				<script src="/js/auth.js" defer />
-			</head>
-			<body>
-				<header class="app-header">
-					<a class="wordmark" href="https://indebtio.com" aria-label="Indebtio">
-						indebtio
-					</a>
-				</header>
-				<main class="page">{props.children}</main>
-				<footer class="app-footer">
-					<p>Indebtio keeps records. It doesn't collect debts or give legal advice.</p>
-				</footer>
-			</body>
-		</html>
+/** The app that sent the user here, when they arrive from an assistant's sign-in. */
+export type ConnectingClient = { name: string; domain?: string };
+
+/** The coin mark (packages/brand/mark.svg) and the name. */
+function Wordmark(props: { href?: string }) {
+	const mark = (
+		<svg class="wordmark-mark" viewBox="0 0 64 64" aria-hidden="true">
+			<path d="M30 8A20 20 0 0 0 30 48Z" />
+			<path d="M34 16A20 20 0 0 1 34 56Z" />
+		</svg>
+	);
+	return props.href ? (
+		<a class="wordmark" href={props.href} aria-label="Indebtio">
+			{mark}
+			<span aria-hidden="true">indebtio</span>
+		</a>
+	) : (
+		<span class="wordmark">
+			{mark}
+			indebtio
+		</span>
 	);
 }
 
-/** A name, a dotted leader and a value: the brand's ledger line. */
-function Ledger(props: { name: Child; value: Child; tone?: "owed" | "settled" | "low" }) {
+/**
+ * The page frame. During a sign-in or consent flow the wordmark is not a link, so nobody
+ * leaves the flow by accident; elsewhere it goes to indebtio.com.
+ */
+function Layout(props: { title: string; inFlow?: boolean; children: Child }) {
 	return (
-		<p class={props.tone ? `ledger ${props.tone}` : "ledger"}>
-			<span class="ledger-name">{props.name}</span>
-			<span class="ledger-amount">{props.value}</span>
-		</p>
+		<>
+			{raw("<!DOCTYPE html>")}
+			<html lang="en">
+				<head>
+					<meta charset="utf-8" />
+					<meta name="viewport" content="width=device-width, initial-scale=1" />
+					<meta name="robots" content="noindex" />
+					<meta name="referrer" content="same-origin" />
+					<meta name="theme-color" content="#002b1f" />
+					<title>{`${props.title} · Indebtio`}</title>
+					<link rel="icon" href="/favicon.ico" sizes="48x48" />
+					<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+					<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+					<link
+						rel="preload"
+						href="/brand/fonts/ibm-plex-sans-latin-400-normal.woff2"
+						as="font"
+						type="font/woff2"
+						crossorigin=""
+					/>
+					<link rel="stylesheet" href="/brand/brand.css" />
+					<link rel="stylesheet" href="/css/app.css" />
+					<script src="/js/auth.js" defer />
+				</head>
+				<body>
+					<header class="app-header on-brand">
+						<Wordmark href={props.inFlow ? undefined : "https://indebtio.com"} />
+					</header>
+					<main class="page">{props.children}</main>
+					<footer class="app-footer">
+						<p>
+							Indebtio keeps records. It doesn't collect debts, handle money or give legal advice.
+						</p>
+					</footer>
+				</body>
+			</html>
+		</>
+	);
+}
+
+/** A label and a value, for facts that aren't money. Money uses the ledger line. */
+function Fact(props: { name: Child; value: Child; note?: Child }) {
+	return (
+		<div>
+			<dt>{props.name}</dt>
+			<dd>
+				{props.value}
+				{props.note && <span class="fact-note"> {props.note}</span>}
+			</dd>
+		</div>
 	);
 }
 
@@ -63,6 +99,7 @@ function ErrorSlot(props: { message?: string }) {
 				</p>
 			)}
 			<p class="notice error" role="alert" data-error hidden />
+			<p class="notice" role="status" data-info hidden />
 		</>
 	);
 }
@@ -70,15 +107,15 @@ function ErrorSlot(props: { message?: string }) {
 export function HomePage() {
 	return (
 		<Layout title="Indebtio">
-			<h1>Indebtio runs inside your AI assistant</h1>
+			<h1>Indebtio lives in your AI assistant</h1>
 			<p class="lede">
-				Add this address as a connector in Claude, ChatGPT, Cursor or any MCP app. You sign in the
-				first time it connects.
+				Add this address to Claude, ChatGPT or another assistant. The first time it connects, you
+				sign in here.
 			</p>
 			<p class="address mono">https://indebt.io/mcp</p>
 			<div class="actions">
-				<a class="button" href="https://indebtio.com/#connect">
-					How to connect
+				<a class="button primary" href="https://indebtio.com/#connect">
+					How to add it
 				</a>
 				<a class="button secondary" href="/account">
 					Your account
@@ -88,11 +125,35 @@ export function HomePage() {
 	);
 }
 
-export function LoginPage(props: { next: string; google: boolean; error?: string }) {
+function ClientContext(props: { client: ConnectingClient }) {
 	return (
-		<Layout title="Sign in">
-			<h1>Sign in to Indebtio</h1>
-			<p class="lede">No passwords. Use the passkey on your phone, computer or password manager.</p>
+		<div class="context">
+			<p>
+				<strong>{props.client.name}</strong> wants to connect to Indebtio.
+			</p>
+			<p class="quiet">
+				{props.client.domain
+					? `From ${props.client.domain}. `
+					: "This name comes from the app itself and isn't checked. "}
+				After you sign in, you choose what it may do. To cancel, close this window.
+			</p>
+		</div>
+	);
+}
+
+export function LoginPage(props: {
+	next: string;
+	google: boolean;
+	error?: string;
+	client?: ConnectingClient;
+}) {
+	return (
+		<Layout title="Sign in" inFlow>
+			{props.client && <ClientContext client={props.client} />}
+			<h1>{props.client ? "Sign in to continue" : "Sign in to Indebtio"}</h1>
+			<p class="lede">
+				No password and no email. Use the passkey on your phone, computer or password manager.
+			</p>
 			<ErrorSlot message={props.error} />
 			<div class="stack">
 				<button type="button" class="primary wide" data-passkey-login data-next={props.next}>
@@ -107,9 +168,13 @@ export function LoginPage(props: { next: string; google: boolean; error?: string
 					</a>
 				)}
 			</div>
-			<section class="section" aria-labelledby="new-title">
-				<h2 id="new-title">New here?</h2>
+			<details class="section">
+				<summary>New here? Create an account</summary>
 				<form class="stack" data-passkey-register data-next={props.next}>
+					<p class="hint">
+						A passkey is a sign-in your device keeps for you, unlocked with your fingerprint, face
+						or screen lock. Indebtio never sees it.
+					</p>
 					<div class="field">
 						<label for="name">Your first name</label>
 						<input
@@ -123,11 +188,11 @@ export function LoginPage(props: { next: string; google: boolean; error?: string
 						/>
 						<p class="hint">Shown to people you share a debt with. Nothing else is needed.</p>
 					</div>
-					<button type="submit" class="wide">
+					<button type="submit" class="secondary wide">
 						Create an account with a passkey
 					</button>
 				</form>
-			</section>
+			</details>
 			<details class="section">
 				<summary>Lost your passkey? Use a recovery code</summary>
 				<form class="stack" method="post" action="/auth/recovery">
@@ -155,6 +220,7 @@ export function LoginPage(props: { next: string; google: boolean; error?: string
 	);
 }
 
+/** Recovery codes with copy and download. auth.js builds the same markup after sign-up. */
 export function RecoveryCodes(props: { codes: string[]; next: string; heading: string }) {
 	return (
 		<Layout title="Recovery codes">
@@ -163,11 +229,20 @@ export function RecoveryCodes(props: { codes: string[]; next: string; heading: s
 				Save these recovery codes somewhere safe, like a password manager. Each one signs you in
 				once if you lose your passkey. They won't be shown again.
 			</p>
-			<ol class="codes">
+			<ol class="codes" data-codes>
 				{props.codes.map((code) => (
 					<li>{code}</li>
 				))}
 			</ol>
+			<div class="actions split">
+				<button type="button" class="secondary" data-codes-copy>
+					Copy codes
+				</button>
+				<button type="button" class="secondary" data-codes-download>
+					Download as text
+				</button>
+			</div>
+			<p class="hint" role="status" data-codes-status />
 			<a class="button primary wide" href={props.next}>
 				I've saved them, continue
 			</a>
@@ -182,6 +257,7 @@ export function AccountPage(props: {
 	google: boolean;
 	notice?: string;
 }) {
+	const low = props.recoveryCodesLeft <= 2;
 	return (
 		<Layout title="Your account">
 			<h1>Hi {props.user.display_name}</h1>
@@ -196,26 +272,30 @@ export function AccountPage(props: {
 			<ErrorSlot />
 			<section class="section" aria-labelledby="signin-title">
 				<h2 id="signin-title">Sign-in methods</h2>
-				<div class="ledger-list">
-					<Ledger name="Passkeys" value={props.passkeys} />
-					{props.google && <Ledger name="Google" value="connected" />}
-					<Ledger
+				<dl class="facts">
+					<Fact name="Passkeys" value={props.passkeys} />
+					{props.google && <Fact name="Google" value="connected" />}
+					<Fact
 						name="Unused recovery codes"
 						value={props.recoveryCodesLeft}
-						tone={props.recoveryCodesLeft <= 2 ? "low" : undefined}
+						note={low ? "(running low, make new ones)" : undefined}
 					/>
-				</div>
-				<div class="stack">
-					<button type="button" class="wide" data-passkey-add>
-						Add a passkey on this device
-					</button>
-					<form method="post" action="/account/recovery-codes">
+				</dl>
+				<button type="button" class="wide" data-passkey-add>
+					Add a passkey on this device
+				</button>
+				<details>
+					<summary>Make new recovery codes</summary>
+					<form class="stack" method="post" action="/account/recovery-codes">
+						<p class="hint">
+							New codes cancel all your old ones, including any you've saved. You'll see the new
+							ones once.
+						</p>
 						<button type="submit" class="secondary wide">
-							Make new recovery codes
+							Cancel old codes and make new ones
 						</button>
 					</form>
-				</div>
-				<p class="hint">Making new codes cancels the old ones.</p>
+				</details>
 			</section>
 			<form class="section" method="post" action="/auth/logout">
 				<button type="submit" class="secondary wide">
@@ -228,21 +308,20 @@ export function AccountPage(props: {
 
 export function ConsentPage(props: { details: ConsentDescription; handle: string; user: User }) {
 	const { details } = props;
+	// Every request to Indebtio needs "read", so it isn't offered as a choice.
+	const optional = details.scope.filter((scope) => scope !== "read");
 	return (
-		<Layout title="Allow access">
+		<Layout title="Allow access" inFlow>
 			<h1>Allow {details.clientName} to use your Indebtio account?</h1>
 			<p class="lede">Signed in as {props.user.display_name}.</p>
-			<div class="ledger-list">
-				<Ledger
+			<dl class="facts">
+				<Fact
 					name="Published by"
 					value={details.clientDomain ?? "not verified"}
-					tone={details.clientDomain ? undefined : "low"}
+					note={details.clientDomain ? undefined : "(its name can't be checked)"}
 				/>
-				<Ledger name="Access goes to" value={details.redirectHost} />
-			</div>
-			{!details.clientDomain && (
-				<p class="hint">This app registered itself, so its name can't be checked.</p>
-			)}
+				<Fact name="Access goes to" value={details.redirectHost} />
+			</dl>
 			{details.redirectIsLoopback && (
 				<div class="notice warn" role="note">
 					<p>
@@ -255,7 +334,14 @@ export function ConsentPage(props: { details: ConsentDescription; handle: string
 				<input type="hidden" name="handle" value={props.handle} />
 				<fieldset class="scopes">
 					<legend>It will be able to</legend>
-					{details.scope.map((scope) => (
+					{details.scope.includes("read") && (
+						<div class="check fixed">
+							<span class="coin full" aria-hidden="true" />
+							<span>{scopeLabel("read")}</span>
+							<input type="hidden" name="scope" value="read" />
+						</div>
+					)}
+					{optional.map((scope) => (
 						<label class="check">
 							<input type="checkbox" name="scope" value={scope} checked />
 							<span>{scopeLabel(scope)}</span>
@@ -278,7 +364,7 @@ export function ConsentPage(props: { details: ConsentDescription; handle: string
 function scopeLabel(scope: string): string {
 	switch (scope) {
 		case "read":
-			return "See your debts, reminders and account";
+			return "See your debts, reminders and account (always needed)";
 		case "write":
 			return "Create and change debts, payments and reminders";
 		case "offline_access":
@@ -290,10 +376,13 @@ function scopeLabel(scope: string): string {
 
 export function ErrorPage(props: { message: string }) {
 	return (
-		<Layout title="Something went wrong">
+		<Layout title="Something went wrong" inFlow>
 			<h1>Something went wrong</h1>
 			<p class="lede">{props.message}</p>
-			<p>Go back to your assistant and try connecting again.</p>
+			<p>
+				Close this window, go back to your assistant and start connecting again. If it keeps
+				happening, the <a href="https://indebtio.com/#connect">setup steps</a> may help.
+			</p>
 		</Layout>
 	);
 }

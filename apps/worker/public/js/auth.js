@@ -2,11 +2,18 @@
 // Uses the browser's built-in WebAuthn JSON helpers, so no library is needed.
 (() => {
 	const errorBox = document.querySelector("[data-error]");
+	const infoBox = document.querySelector("[data-info]");
 
 	function showError(message) {
 		if (!errorBox) return alert(message);
 		errorBox.textContent = message;
 		errorBox.hidden = false;
+	}
+
+	function showInfo(message) {
+		if (!infoBox) return;
+		infoBox.textContent = message;
+		infoBox.hidden = !message;
 	}
 
 	function supported() {
@@ -37,28 +44,67 @@
 		return post(`${prefix}/verify`, credential.toJSON());
 	}
 
+	// The same markup as RecoveryCodes in src/web/pages.tsx, built after sign-up.
 	function showRecoveryCodes(codes, next) {
 		const main = document.querySelector("main");
 		main.replaceChildren();
-		const h1 = document.createElement("h1");
-		h1.textContent = "Welcome to Indebtio";
-		const p = document.createElement("p");
-		p.className = "lede";
-		p.textContent =
-			"Save these recovery codes somewhere safe, like a password manager. Each one signs you in once if you lose your passkey. They won't be shown again.";
-		const list = document.createElement("ol");
-		list.className = "codes";
-		for (const code of codes) {
-			const li = document.createElement("li");
-			li.textContent = code;
-			list.append(li);
-		}
-		const link = document.createElement("a");
-		link.className = "button primary wide";
-		link.href = next;
-		link.textContent = "I've saved them, continue";
-		main.append(h1, p, list, link);
+		const el = (tag, props = {}, text) => {
+			const node = Object.assign(document.createElement(tag), props);
+			if (text) node.textContent = text;
+			return node;
+		};
+		const list = el("ol", { className: "codes" });
+		list.dataset.codes = "";
+		for (const code of codes) list.append(el("li", {}, code));
+		const actions = el("div", { className: "actions split" });
+		const copy = el("button", { type: "button", className: "secondary" }, "Copy codes");
+		copy.dataset.codesCopy = "";
+		const download = el("button", { type: "button", className: "secondary" }, "Download as text");
+		download.dataset.codesDownload = "";
+		actions.append(copy, download);
+		const status = el("p", { className: "hint" });
+		status.setAttribute("role", "status");
+		status.dataset.codesStatus = "";
+		main.append(
+			el("h1", {}, "Welcome to Indebtio"),
+			el(
+				"p",
+				{ className: "lede" },
+				"Save these recovery codes somewhere safe, like a password manager. Each one signs you in once if you lose your passkey. They won't be shown again.",
+			),
+			list,
+			actions,
+			status,
+			el("a", { className: "button primary wide", href: next }, "I've saved them, continue"),
+		);
+		main.querySelector("h1").focus?.();
 	}
+
+	// Copy and download for recovery codes, on the server-rendered page and after sign-up.
+	document.addEventListener("click", async (event) => {
+		const target = event.target instanceof Element ? event.target : null;
+		const copy = target?.closest("[data-codes-copy]");
+		const download = target?.closest("[data-codes-download]");
+		if (!copy && !download) return;
+		const codes = [...document.querySelectorAll("[data-codes] li")].map((li) => li.textContent);
+		const text = `Indebtio recovery codes (each works once)\n\n${codes.join("\n")}\n`;
+		const status = document.querySelector("[data-codes-status]");
+		if (copy) {
+			try {
+				await navigator.clipboard.writeText(text);
+				if (status) status.textContent = "Copied. Paste them into your password manager.";
+			} catch {
+				if (status) status.textContent = "Couldn't copy. Select the codes and copy them yourself.";
+			}
+		} else {
+			const link = document.createElement("a");
+			link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+			link.download = "indebtio-recovery-codes.txt";
+			link.click();
+			URL.revokeObjectURL(link.href);
+			if (status) status.textContent = "Downloaded indebtio-recovery-codes.txt.";
+		}
+	});
 
 	function run(task) {
 		return async (event) => {
@@ -71,15 +117,23 @@
 			}
 			const button = event.submitter || event.currentTarget;
 			if (button.getAttribute?.("aria-busy") === "true") return;
+			const label = button.textContent;
 			button.setAttribute?.("aria-busy", "true");
+			button.textContent = "Waiting for your passkey…";
 			if (errorBox) errorBox.hidden = true;
+			showInfo("");
 			try {
 				await task(event);
 			} catch (error) {
-				// NotAllowedError = the user cancelled the passkey prompt.
-				if (!(error && error.name === "NotAllowedError")) showError(error.message || String(error));
+				// NotAllowedError = the user cancelled the passkey prompt, or it timed out.
+				if (error && error.name === "NotAllowedError") {
+					showInfo("No passkey was used. Try again when you're ready.");
+				} else {
+					showError(error.message || String(error));
+				}
 			} finally {
 				button.removeAttribute?.("aria-busy");
+				button.textContent = label;
 			}
 		};
 	}

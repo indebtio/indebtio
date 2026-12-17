@@ -1,6 +1,7 @@
 ---
 import "@indebtio/brand/brand.css";
 import "../styles/site.css";
+import Wordmark from "../components/Wordmark.astro";
 import sansLatin from "@indebtio/brand/fonts/ibm-plex-sans-latin-400-normal.woff2?url";
 import monoLatin from "@indebtio/brand/fonts/ibm-plex-mono-latin-400-normal.woff2?url";
 
@@ -30,17 +31,16 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 		<meta property="og:description" content={description} />
 		<meta property="og:url" content={canonical} />
 		<meta property="og:type" content="website" />
-		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-		<meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)" />
+		<meta name="theme-color" content="#002b1f" />
 	</head>
 	<body>
 		<a class="skip" href="#main">Skip to content</a>
-		<header class="site-header">
+		<header class="site-header on-brand">
 			<div class="wrap header-row">
-				<a class="wordmark" href="/" aria-label="Indebtio home">indebtio</a>
+				<Wordmark href="/" label="Indebtio home" />
 				<nav aria-label="Main">
 					<a href="#how">How it works</a>
-					<a href="#connect">Connect</a>
+					<a href="#connect" class="nav-key">Add to your assistant</a>
 					<a href="https://github.com/indebtio/indebtio">GitHub</a>
 				</nav>
 			</div>
@@ -48,8 +48,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 		<main id="main">
 			<slot />
 		</main>
-		<footer class="site-footer">
+		<footer class="site-footer on-brand">
 			<div class="wrap footer-row">
+				<Wordmark />
 				<p>
 					Indebtio keeps records. It doesn't collect debts, handle money or give legal advice.
 				</p>

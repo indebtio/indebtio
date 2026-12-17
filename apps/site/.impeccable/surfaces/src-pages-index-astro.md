@@ -14,14 +14,14 @@ Constraints: honest status line (debts and reminders not shipped yet); WCAG 2.2 
 
 ## Direction contract
 
-THESIS: The page is a ledger kept by a conversation. It refuses the category default of a SaaS hero with a product screenshot and three feature cards: the mechanism (a chat with visible tool calls that ends in ledger lines) is the demonstration.
+THESIS: A passbook kept by a conversation. The page shows the mechanism (an example book of debts, a chat with visible tool calls, the calm page the other person gets) inside a deep green brand frame, speaking to everyday people rather than developers.
 
-OWN-WORLD: White paper, near-black ink, neutral greys, hairline rules instead of cards; IBM Plex Sans for prose, IBM Plex Mono only for data (addresses, tool calls, amounts); one burnt-orange signal for the primary action, the cursor and amounts owed; the dotted-leader ledger line as the single signature.
+OWN-WORLD: Deep green (#002b1f) surfaces with mint (#bfe8d2) accents for the hero, header and footer; pale green-white paper and green-black ink inside; IBM Plex Sans for everything except data, IBM Plex Mono for amounts, ledgers and addresses; the coin-halves logo and the coin status mark (open, partly paid, settled); the dotted-leader ledger line for money only.
 
-STORY: The visitor reads that their AI can keep track of money they lent, sees it happen in a real-looking conversation, sees the calm page the other person gets, reads the ground rules (free, private, open source, not a collector), and copies the connector address.
+STORY: The visitor reads that their AI can keep track of money they lent, sees an example book of who owes what, sees it happen in a conversation, sees the calm page the other person gets (the peak, on a tint band), reads how it works and the ground rules, and adds the address to Claude or ChatGPT with one disclosure per assistant.
 
-FIRST VIEWPORT: Left-aligned two-line headline at clamp(2.25rem..3.25rem), a one-paragraph lede, then the working action: the connector address in a mono field with a signal-orange Copy button and a link to setup steps, then the early-preview status line; the transcript begins inside the desktop fold (about 620px down at 1440x900), so the mechanism is visible on arrival.
+FIRST VIEWPORT: Green band. Left: two-line headline at clamp(2.5rem..3.75rem), lede, the address with a mint Copy button, a link to the setup steps, the early-preview status. Right: the example "Who owes what" book on paper with coin marks and their key.
 
-FORM: Pinned whole by the user's approval of DESIGN.md ("Technical and minimal", answered in the direction question; "do it" to building from DESIGN.md's landing outline). seed: none (pinned)
+FORM: Pinned whole by the owner on 2026-12-17: chose direction B "Passbook green" from a rendered mock (scratch mock b.html), then the coin-halves mark from a sheet of six, and asked for no slab serif. No concept-seed roll: the pin names both the world and the first surface. seed: none (pinned)
 
 FINISH: "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

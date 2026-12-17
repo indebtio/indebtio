@@ -7,32 +7,21 @@ body {
 	min-height: 100dvh;
 }
 
-.app-header,
+/* A slim green band with the wordmark, so a window opened by an assistant is recognisably Indebtio. */
+.app-header {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 64px;
+	padding-inline: var(--space-5);
+}
+
 .app-footer,
 .page {
 	width: 100%;
 	max-width: 480px;
 	margin-inline: auto;
 	padding-inline: var(--space-5);
-}
-
-.app-header {
-	padding-block: var(--space-5);
-}
-
-.wordmark {
-	font: 500 var(--step-1) / 1 var(--mono);
-	text-decoration: none;
-}
-
-.wordmark::after {
-	content: "";
-	display: inline-block;
-	width: 0.55em;
-	height: 2px;
-	margin-left: 2px;
-	background: var(--signal);
-	vertical-align: -0.1em;
 }
 
 .page {
@@ -45,7 +34,7 @@ body {
 
 .page > h1 {
 	font-size: var(--step-3);
-	letter-spacing: -0.02em;
+	letter-spacing: -0.025em;
 }
 
 .page > .lede {
@@ -57,6 +46,20 @@ body {
 	padding-block: var(--space-5) var(--space-6);
 	font-size: var(--step--2);
 	color: var(--ink-2);
+}
+
+/* Who is connecting: shown above the sign-in heading during an assistant's sign-in. */
+.context {
+	display: grid;
+	gap: var(--space-1);
+	padding: var(--space-4);
+	border-radius: var(--radius);
+	background: var(--tint);
+	font-size: var(--step--1);
+}
+
+.context strong {
+	font-weight: 600;
 }
 
 /* Sections are separated by a hairline and space, never boxed. */
@@ -106,27 +109,52 @@ body {
 	color: var(--ink-2);
 }
 
-.section > .hint,
-.page > .hint {
-	margin-top: calc(var(--space-2) * -1);
+.hint:empty {
+	display: none;
 }
 
+.stack > .hint:first-child {
+	margin-top: 0;
+}
+
+/* Disclosures: a row with a chevron that turns when open. */
 details > summary {
-	display: block;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	min-height: 44px;
 	list-style: none;
 	cursor: pointer;
 	font-weight: 500;
-	text-decoration: underline;
-	text-decoration-color: var(--rule-strong);
-	text-underline-offset: 0.2em;
 }
 
 details > summary::-webkit-details-marker {
 	display: none;
 }
 
+details > summary::after {
+	content: "";
+	flex: none;
+	width: 9px;
+	height: 9px;
+	margin-right: 4px;
+	border-right: 2px solid var(--ink-2);
+	border-bottom: 2px solid var(--ink-2);
+	transform: translateY(-3px) rotate(45deg);
+}
+
 details[open] > summary {
-	margin-bottom: var(--space-2);
+	margin-bottom: var(--space-3);
+}
+
+details[open] > summary::after {
+	transform: translateY(2px) rotate(-135deg);
+}
+
+details.section {
+	gap: 0;
+	padding-top: var(--space-3);
 }
 
 .address {
@@ -160,14 +188,40 @@ details[open] > summary {
 	display: none;
 }
 
-.ledger-list {
+/* Facts: label left, value right. Plain rows; the dotted ledger line is kept for money. */
+.facts {
 	display: grid;
-	gap: var(--space-2);
+	margin: 0;
 	font-size: var(--step--1);
 }
 
-.ledger-list .ledger {
+.facts > div {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--space-1) var(--space-4);
+	padding-block: var(--space-2);
+	border-bottom: 1px solid var(--rule);
+}
+
+.facts > div:first-child {
+	border-top: 1px solid var(--rule);
+}
+
+.facts dt {
+	color: var(--ink-2);
+}
+
+.facts dd {
 	margin: 0;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
+.fact-note {
+	font-weight: 400;
+	color: var(--ink-2);
 }
 
 /* Consent scopes */
@@ -197,12 +251,30 @@ details[open] > summary {
 	border-top: 1px solid var(--rule);
 }
 
+.check.fixed {
+	cursor: default;
+}
+
+.check.fixed .coin {
+	width: 18px;
+	height: 18px;
+	margin-top: 3px;
+	border-width: 2px;
+	color: var(--ink-2);
+}
+
 .check input {
 	flex: none;
 	width: 18px;
 	height: 18px;
 	margin: 3px 0 0;
-	accent-color: var(--ink);
+	accent-color: var(--brand);
+}
+
+@media (prefers-color-scheme: dark) {
+	.check input {
+		accent-color: var(--mint);
+	}
 }
 
 /* Recovery codes */
@@ -227,8 +299,4 @@ details[open] > summary {
 	.codes {
 		columns: 1;
 	}
-}
-
-.ledger.low > .ledger-amount {
-	color: var(--danger);
 }

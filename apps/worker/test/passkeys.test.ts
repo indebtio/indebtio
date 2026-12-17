@@ -28,8 +28,8 @@ it("signs up with a passkey, gets recovery codes and lands signed in", async () 
 	expect(account.status).toBe(200);
 	const html = await account.text();
 	expect(html).toContain("Hi Mette");
-	expect(html).toMatch(/Passkeys<\/span><span class="ledger-amount">1</);
-	expect(html).toMatch(/Unused recovery codes<\/span><span class="ledger-amount">10</);
+	expect(html).toMatch(/Passkeys<\/dt><dd>1</);
+	expect(html).toMatch(/Unused recovery codes<\/dt><dd>10</);
 });
 
 it("signs in with the passkey in a new browser, and rejects a bad signature", async () => {
@@ -78,9 +78,7 @@ it("adds a second passkey to a signed-in account", async () => {
 		await new SoftwareAuthenticator(BASE).create(options.data),
 	);
 	expect(added.status, added.data.error).toBe(200);
-	expect(await (await browser.fetch("/account")).text()).toMatch(
-		/Passkeys<\/span><span class="ledger-amount">2</,
-	);
+	expect(await (await browser.fetch("/account")).text()).toMatch(/Passkeys<\/dt><dd>2</);
 });
 
 it("refuses a passkey made for another site", async () => {
