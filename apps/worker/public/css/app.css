@@ -165,6 +165,11 @@ details.section {
 	user-select: all;
 }
 
+/* Scripts show and hide controls with the hidden attribute; button styles must not undo it. */
+[hidden] {
+	display: none !important;
+}
+
 /* Notices: a full hairline box, never a coloured side bar. */
 .notice {
 	display: grid;
@@ -397,4 +402,12 @@ details.section {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0;
 	}
+}
+
+/* The reminder share page: equal-width actions that wrap on phones. */
+.share-actions {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+	gap: var(--space-2);
+	margin-top: var(--space-3);
 }

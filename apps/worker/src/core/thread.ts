@@ -171,10 +171,15 @@ export async function debtorMessage(db: D1Database, debt: DebtWithBalance, body:
 	]);
 }
 
-/** Flags the creditor for review. Reminders on the debt pause (once reminders exist). */
+/** Flags the creditor for review. Reminders on the debt pause until it's reviewed. */
 export async function reportAbuse(db: D1Database, debt: DebtWithBalance, reason: string) {
 	if (debt.direction !== "owed_to_me") throw notFound();
 	await db.batch([
+		db
+			.prepare(
+				"UPDATE debts SET abuse_reported_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+			)
+			.bind(debt.id),
 		event(db, debt.id, "abuse_report", "debtor", { reason: text(reason, "reason") }),
 	]);
 }

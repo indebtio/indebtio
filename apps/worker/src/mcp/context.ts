@@ -5,6 +5,9 @@ import { getUser, type User } from "../db/users.ts";
 
 export type AuthProps = { userId: string };
 
+/** Debt page links: where they live and the key that encrypts them at rest. */
+export const links = () => ({ baseUrl: env.PUBLIC_URL, key: env.LINK_KEY });
+
 export type ToolContext = { http?: { authInfo?: { scopes?: string[] } } };
 
 /**

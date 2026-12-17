@@ -20,7 +20,7 @@ import { DomainError } from "../core/errors.ts";
 import { describeDebt, findDebt, type DebtRef } from "../core/lookup.ts";
 import { listPayments, paymentView, recordPayment, respondToPayment } from "../core/payments.ts";
 import { replyToDebtor } from "../core/thread.ts";
-import { currentUser, LANGUAGE, requireWrite, result, type ToolContext } from "./context.ts";
+import { currentUser, LANGUAGE, links, requireWrite, result, type ToolContext } from "./context.ts";
 import * as next from "./next-steps.ts";
 
 /** Amounts are decimal strings; numbers are accepted too, since assistants often send them. */
@@ -102,7 +102,7 @@ export function registerDebtTools(server: McpServer): void {
 		async (input, context: ToolContext) => {
 			requireWrite(context);
 			const user = await currentUser();
-			const { debt, access, repeated } = await createDebt(db(), user, input, env.PUBLIC_URL);
+			const { debt, access, repeated } = await createDebt(db(), user, input, links());
 			return result(
 				{
 					debt: debtView(debt, user.timezone),
@@ -229,7 +229,7 @@ export function registerDebtTools(server: McpServer): void {
 			requireWrite(context);
 			const user = await currentUser();
 			const debt = await find(user.id, ref);
-			const access = await regenerateAccess(db(), user.id, debt.id, env.PUBLIC_URL);
+			const access = await regenerateAccess(db(), user.id, debt.id, links());
 			return result(
 				{
 					share: { link: access.url, code: access.code, note: SHARE_NOTE },
@@ -318,13 +318,13 @@ export function registerDebtTools(server: McpServer): void {
 		"get_briefing",
 		{
 			title: "What's new",
-			description: `What needs the user's attention: what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, totals per currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. Summarize it for the user in their language, most urgent first. ${LANGUAGE.relaying}`,
+			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, totals per currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. Summarize it for the user in their language, most urgent first. ${LANGUAGE.relaying}`,
 			inputSchema: z.object({}),
 			annotations: { readOnlyHint: true },
 		},
 		async () => {
 			const user = await currentUser();
-			const briefing = await getBriefing(db(), user);
+			const briefing = await getBriefing(db(), user, links());
 			return result({ ...briefing, nextSteps: next.forBriefing(briefing) }, user);
 		},
 	);

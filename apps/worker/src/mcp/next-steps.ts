@@ -126,6 +126,15 @@ export function forDebt(detail: Awaited<ReturnType<typeof debtDetail>>): string[
 /** The briefing's to-do list: things only the user can decide first, then things to offer. */
 export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): string[] {
 	const steps: string[] = [];
+	for (const n of briefing.remindersDue) {
+		steps.push(
+			n.linkMissing
+				? `A reminder to ${n.counterpartyName} is due, but its debt page link can't be filled in (it was made before links were stored). Call regenerate_access for that debt, then give the user the message with the new link and code.`
+				: n.direction === "owed_to_me"
+					? `A reminder to ${n.counterpartyName} is due. Show the user the message to send (remindersDue, nudgeId ${n.nudgeId}) and offer to adjust it. Once they've sent it, call mark_reminder_sent.`
+					: `The user asked to be reminded that they owe ${n.counterpartyName} ${n.balance}. Show them their note, then call mark_reminder_sent.`,
+		);
+	}
 	const abuse = briefing.news.filter((n) => n.type === "abuse_report");
 	if (abuse.length) {
 		steps.push(
@@ -172,5 +181,27 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 				: "There are no open debts. Tell the user, briefly.",
 		);
 	}
+	return steps;
+}
+
+/** After scheduling or changing a reminder. */
+export function afterSchedule(
+	reminder: {
+		next: { date: string; time: string; timeZone: string } | null;
+		counterpartyName: string;
+	},
+	devices: number,
+): string[] {
+	const when = reminder.next
+		? `${reminder.next.date} at ${reminder.next.time} (${reminder.next.timeZone})`
+		: "";
+	const steps = [
+		`Tell the user the first reminder is on ${when}. Indebtio won't contact ${reminder.counterpartyName}: it tells the user, who sends the message themselves.`,
+	];
+	steps.push(
+		devices
+			? `The user gets a push notification on ${devices === 1 ? "their device" : `${devices} devices`}; it opens a page with the message ready to copy or share.`
+			: 'The user hasn\'t turned on notifications. Suggest they open indebt.io/account on their phone and tap "Turn on notifications" (on iPhone, first add indebt.io to the Home Screen from the Share menu). Without notifications, due reminders show up in get_briefing.',
+	);
 	return steps;
 }

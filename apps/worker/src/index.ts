@@ -4,6 +4,7 @@ import OAuthProvider, {
 } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
+import { runCron } from "./cron.ts";
 import { createServer, type AuthProps } from "./mcp/server.ts";
 import { app } from "./web/app.tsx";
 
@@ -49,5 +50,8 @@ export default {
 			return Response.redirect(url.toString(), 301);
 		}
 		return provider.fetch(request, env, ctx);
+	},
+	scheduled(_controller, env, ctx) {
+		ctx.waitUntil(runCron(env));
 	},
 } satisfies ExportedHandler<Env>;
