@@ -1,0 +1,129 @@
+/**
+ * The briefing: what needs the user's attention, and what the other people did
+ * since the user last asked. Everything a push notification would announce
+ * also waits here, so nothing is missed without notifications.
+ */
+import type { User } from "../db/users.ts";
+import { addInterval, today } from "./dates.ts";
+import { balanceMinor, listDebts } from "./debts.ts";
+import { eventView, type EventRow } from "./events.ts";
+import { formatMoney, toDecimal } from "./money.ts";
+import { paymentView, type PaymentRow } from "./payments.ts";
+
+/** Debtor actions worth reporting. Their messages are listed in full under newMessages. */
+const NEWS = ["acknowledged", "payment_reported", "plan_proposed", "disputed", "abuse_report"];
+
+export async function getBriefing(db: D1Database, user: User) {
+	const now = new Date().toISOString();
+	const since = user.briefing_seen_at;
+	const day = today(user.timezone);
+	const soon = addInterval(day, "day", 7);
+
+	const [debts, news, messages, pending, proposed] = await Promise.all([
+		listDebts(db, user.id, { status: "open" }),
+		db
+			.prepare(
+				`SELECT e.*, d.counterparty_name, d.currency FROM debt_events e JOIN debts d ON d.id = e.debt_id
+				 WHERE d.user_id = ? AND e.actor = 'debtor' AND e.type IN (${NEWS.map(() => "?").join(", ")})
+				   AND e.created_at > ? ORDER BY e.id LIMIT 100`,
+			)
+			.bind(user.id, ...NEWS, since ?? "")
+			.all<EventRow & { counterparty_name: string; currency: string }>(),
+		db
+			.prepare(
+				`SELECT m.debt_id, m.kind, m.body, m.created_at, d.counterparty_name FROM messages m
+				 JOIN debts d ON d.id = m.debt_id
+				 WHERE d.user_id = ? AND m.author = 'debtor' AND m.created_at > ? ORDER BY m.created_at LIMIT 50`,
+			)
+			.bind(user.id, since ?? "")
+			.all<{
+				debt_id: string;
+				kind: string;
+				body: string;
+				created_at: string;
+				counterparty_name: string;
+			}>(),
+		db
+			.prepare(
+				`SELECT p.*, d.counterparty_name FROM payments p JOIN debts d ON d.id = p.debt_id
+				 WHERE d.user_id = ? AND p.status = 'pending' ORDER BY p.created_at`,
+			)
+			.bind(user.id)
+			.all<PaymentRow & { counterparty_name: string }>(),
+		db
+			.prepare(
+				`SELECT p.debt_id, p.installment_minor, p.interval, p.start_on, d.counterparty_name, d.currency
+				 FROM payment_plans p JOIN debts d ON d.id = p.debt_id
+				 WHERE d.user_id = ? AND p.status = 'proposed' AND d.status IN ('open', 'disputed')`,
+			)
+			.bind(user.id)
+			.all<{
+				debt_id: string;
+				installment_minor: number;
+				interval: string;
+				start_on: string;
+				counterparty_name: string;
+				currency: string;
+			}>(),
+	]);
+
+	// Totals per currency for open debts, both ways.
+	const totals = new Map<string, { owedToMe: number; owedByMe: number }>();
+	for (const debt of debts) {
+		const total = totals.get(debt.currency) ?? { owedToMe: 0, owedByMe: 0 };
+		if (debt.direction === "owed_to_me") total.owedToMe += balanceMinor(debt);
+		else total.owedByMe += balanceMinor(debt);
+		totals.set(debt.currency, total);
+	}
+
+	const summary = (d: (typeof debts)[number]) => ({
+		debtId: d.id,
+		direction: d.direction,
+		counterpartyName: d.counterparty_name,
+		balance: formatMoney(balanceMinor(d), d.currency),
+		dueOn: d.due_on,
+	});
+
+	const briefing = {
+		since,
+		today: day,
+		news: news.results.map((row) => ({
+			debtId: row.debt_id,
+			counterpartyName: row.counterparty_name,
+			...eventView(row, row.currency),
+		})),
+		newMessages: messages.results.map((m) => ({
+			debtId: m.debt_id,
+			from: m.counterparty_name,
+			kind: m.kind,
+			text: m.body,
+			at: m.created_at,
+		})),
+		paymentsToConfirm: pending.results.map((p) => ({
+			debtId: p.debt_id,
+			counterpartyName: p.counterparty_name,
+			...paymentView(p),
+		})),
+		plansToAnswer: proposed.results.map((p) => ({
+			debtId: p.debt_id,
+			counterpartyName: p.counterparty_name,
+			installment: toDecimal(p.installment_minor, p.currency),
+			currency: p.currency,
+			interval: p.interval,
+			startOn: p.start_on,
+		})),
+		disputed: debts.filter((d) => d.status === "disputed").map(summary),
+		overdue: debts.filter((d) => d.due_on && d.due_on < day).map(summary),
+		dueThisWeek: debts.filter((d) => d.due_on && d.due_on >= day && d.due_on <= soon).map(summary),
+		totals: [...totals].map(([currency, t]) => ({
+			currency,
+			owedToMe: toDecimal(t.owedToMe, currency),
+			owedByMe: toDecimal(t.owedByMe, currency),
+			net: toDecimal(t.owedToMe - t.owedByMe, currency),
+		})),
+		openDebts: debts.length,
+	};
+
+	await db.prepare("UPDATE users SET briefing_seen_at = ? WHERE id = ?").bind(now, user.id).run();
+	return briefing;
+}

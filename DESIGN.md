@@ -14,7 +14,7 @@ Applies to indebtio.com (landing and docs) and every page on indebt.io (sign-in,
 
 1. **Show the mechanism.** Don't illustrate what Indebtio does; show it: a real chat transcript, a real debt page, a real ledger. No stock imagery, no abstract illustrations.
 2. **Two signatures, both about money.**
-   - The **ledger line**: name, dotted leader, tabular amount in Plex Mono. `Lars owes you ········· 2,000.00 DKK`. Used only for money; other label/value pairs are plain rows (`.facts`).
+   - The **ledger line**: name, dotted leader, tabular amount in Plex Mono. `Tom owes you ········· 200.00 EUR`. Used only for money; other label/value pairs are plain rows (`.facts`).
    - The **coin**: the logo's coin as a status mark. Empty ring = open, half = partly paid, full green = settled. Always paired with text or an accessible label, never colour alone.
 3. **Calm, especially toward debtors.** No red alarms, no urgency patterns, no countdowns. Owed money is information, not an emergency: owed amounts are ink at weight 500, never an accent colour. On the debtor page every answer is an equal button.
 4. **Green is a surface, not a highlight.** Deep green frames the experience (the landing hero and footer, the header band on indebt.io, the top bar of the debt page). Inside, paper and ink do the work.
@@ -28,7 +28,7 @@ Self-hosted (no third-party font requests, for privacy), WOFF2, Latin + Latin Ex
 | Headings, text, UI, wordmark | **IBM Plex Sans** 400/500/600 | Headings 600, tight leading (1.05 to 1.15), tracking -0.02 to -0.03em. |
 | Amounts, ledger lines, addresses, code | **IBM Plex Mono** 400/500 | Only for data. Never as a "technical" costume for prose or headings. |
 
-Scale (rem, 1rem = 16px): 0.8125 · 0.875 · 1 · 1.125 · 1.375 · clamp(1.75–2.5) · clamp(2.5–3.75). Body 1rem / 1.6. No all-caps headings. Amounts always `font-variant-numeric: tabular-nums`, formatted with `Intl` for the reader's locale.
+Scale (rem, 1rem = 16px): 0.8125 · 0.875 · 1 · 1.125 · 1.375 · clamp(1.75–2.5) · clamp(2.5–3.75). Body 1rem / 1.6. No all-caps headings. Amounts always `font-variant-numeric: tabular-nums`, formatted with `Intl` in English.
 
 ## Colour
 
@@ -70,7 +70,7 @@ Short, plain, concrete. Name the thing, then stop. Speak to the person who lent 
 - Yes: "Lent someone money? Your AI keeps track." "Indebtio doesn't collect debts. It keeps the record."
 - No: "Revolutionize", "seamless", "unlock", "supercharge", "effortless", "AI-powered", exclamation marks, emoji.
 
-English and Danish from the start; copy is written to translate cleanly.
+English only.
 
 ## Explicitly avoided
 

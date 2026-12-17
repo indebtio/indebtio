@@ -1,0 +1,399 @@
+/**
+ * Debts in both directions. Every change is also written to debt_events, the
+ * append-only timeline and evidence trail.
+ */
+import { randomId } from "../crypto.ts";
+import type { User } from "../db/users.ts";
+import { issueAccess } from "./access.ts";
+import { isoDate, today } from "./dates.ts";
+import { DomainError, notFound } from "./errors.ts";
+import { event, type EventRow } from "./events.ts";
+import { normalizeName } from "./names.ts";
+import { formatMoney, isCurrency, moneyView, toMinor } from "./money.ts";
+
+export type Direction = "owed_to_me" | "owed_by_me";
+export type DebtStatus = "open" | "disputed" | "settled" | "forgiven" | "written_off";
+export type CloseOutcome = "settled" | "forgiven" | "written_off";
+
+export interface DebtRow {
+	id: string;
+	user_id: string;
+	direction: Direction;
+	counterparty_name: string;
+	amount_minor: number;
+	currency: string;
+	country: string | null;
+	lent_on: string;
+	due_on: string | null;
+	note: string | null;
+	status: DebtStatus;
+	close_reason: string | null;
+	closed_at: string | null;
+	request_id: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+/** A debt with what has been paid on it (confirmed payments only). */
+export interface DebtWithBalance extends DebtRow {
+	paid_minor: number;
+}
+
+export const OPEN_STATUSES: DebtStatus[] = ["open", "disputed"];
+
+export function balanceMinor(debt: DebtWithBalance): number {
+	return debt.amount_minor - debt.paid_minor;
+}
+
+const WITH_BALANCE = `SELECT d.*, COALESCE((SELECT SUM(p.converted_minor) FROM payments p
+	WHERE p.debt_id = d.id AND p.status = 'confirmed'), 0) AS paid_minor FROM debts d`;
+
+export async function getDebt(
+	db: D1Database,
+	userId: string,
+	debtId: string,
+): Promise<DebtWithBalance> {
+	const debt = await db
+		.prepare(`${WITH_BALANCE} WHERE d.id = ? AND d.user_id = ?`)
+		.bind(debtId, userId)
+		.first<DebtWithBalance>();
+	if (!debt) throw notFound();
+	return debt;
+}
+
+/** For the debt page, which finds a debt by its access row rather than its owner. */
+export async function getDebtById(db: D1Database, debtId: string): Promise<DebtWithBalance | null> {
+	return db.prepare(`${WITH_BALANCE} WHERE d.id = ?`).bind(debtId).first<DebtWithBalance>();
+}
+
+/** How a debt looks to tools (and later the REST API). */
+export function debtView(debt: DebtWithBalance, timeZone?: string | null) {
+	const balance = balanceMinor(debt);
+	const open = OPEN_STATUSES.includes(debt.status);
+	return {
+		id: debt.id,
+		direction: debt.direction,
+		counterpartyName: debt.counterparty_name,
+		amount: moneyView(debt.amount_minor, debt.currency),
+		paid: moneyView(debt.paid_minor, debt.currency),
+		balance: moneyView(balance, debt.currency),
+		balanceText: formatMoney(balance, debt.currency),
+		lentOn: debt.lent_on,
+		dueOn: debt.due_on,
+		overdue: open && Boolean(debt.due_on && debt.due_on < today(timeZone)),
+		note: debt.note,
+		status: debt.status,
+		closeReason: debt.close_reason,
+		closedAt: debt.closed_at,
+		country: debt.country,
+		hasDebtPage: debt.direction === "owed_to_me",
+		createdAt: debt.created_at,
+	};
+}
+
+function requireOpen(debt: DebtRow): void {
+	if (!OPEN_STATUSES.includes(debt.status)) {
+		throw new DomainError(`This debt is already ${debt.status.replace("_", " ")}.`);
+	}
+}
+
+function cleanName(name: string): string {
+	const clean = name.trim().replace(/\s+/g, " ");
+	if (!clean || clean.length > 60) throw new DomainError("The name must be 1 to 60 characters.");
+	return clean;
+}
+
+function cleanNote(note: string | undefined | null): string | null {
+	const clean = note?.trim() ?? "";
+	if (clean.length > 280) throw new DomainError("The note can be 280 characters at most.");
+	return clean || null;
+}
+
+export interface CreateDebtInput {
+	direction: Direction;
+	counterpartyName: string;
+	amount: string;
+	currency?: string;
+	lentOn?: string;
+	dueOn?: string;
+	note?: string;
+	country?: string;
+	/** Makes retries safe: a second call with the same id returns the first debt. */
+	requestId?: string;
+	/** Records it even if a debt just like it was recorded minutes ago. */
+	confirmDuplicate?: boolean;
+}
+
+/** How far back a near-identical record counts as a likely repeat. */
+export const REPEAT_WINDOW = "-10 minutes";
+
+export async function createDebt(
+	db: D1Database,
+	user: User,
+	input: CreateDebtInput,
+	baseUrl: string,
+) {
+	const currency = (input.currency ?? user.home_currency ?? "").toUpperCase();
+	if (!currency) {
+		throw new DomainError("Which currency? The account has no home currency yet.");
+	}
+	if (!isCurrency(currency)) throw new DomainError(`${currency} isn't an ISO 4217 currency code.`);
+	const amountMinor = toMinor(input.amount, currency);
+	const day = today(user.timezone);
+	const lentOn = input.lentOn ? isoDate(input.lentOn, "lent date") : day;
+	if (lentOn > day) {
+		throw new DomainError(
+			`The lent date ${lentOn} is in the future; today is ${day}. Check the date with the user.`,
+		);
+	}
+	const dueOn = input.dueOn ? isoDate(input.dueOn, "due date") : null;
+	if (dueOn && dueOn < lentOn) throw new DomainError("The due date is before the lent date.");
+	const name = cleanName(input.counterpartyName);
+
+	if (input.requestId) {
+		const earlier = await db
+			.prepare(`${WITH_BALANCE} WHERE d.user_id = ? AND d.request_id = ?`)
+			.bind(user.id, input.requestId)
+			.first<DebtWithBalance>();
+		// Already recorded by an earlier call with this requestId. The code can't be shown again.
+		if (earlier) return { debt: earlier, access: null, repeated: true };
+	}
+	if (!input.confirmDuplicate) {
+		const { results: recent } = await db
+			.prepare(
+				`${WITH_BALANCE} WHERE d.user_id = ? AND d.direction = ? AND d.amount_minor = ? AND d.currency = ?
+				   AND d.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)`,
+			)
+			.bind(user.id, input.direction, amountMinor, currency, REPEAT_WINDOW)
+			.all<DebtWithBalance>();
+		const same = recent.find((d) => normalizeName(d.counterparty_name) === normalizeName(name));
+		if (same) {
+			throw new DomainError(
+				`This looks like a repeat: the same debt (${name}, ${formatMoney(amountMinor, currency)}) was recorded a few minutes ago with debtId ${same.id}. If the user means a separate, second debt, call again with confirmDuplicate: true. Otherwise there's nothing to do.`,
+			);
+		}
+	}
+	const id = randomId();
+	const statements = [
+		db
+			.prepare(
+				`INSERT INTO debts (id, user_id, direction, counterparty_name, amount_minor, currency,
+				   country, lent_on, due_on, note, request_id)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			)
+			.bind(
+				id,
+				user.id,
+				input.direction,
+				name,
+				amountMinor,
+				currency,
+				(input.country ?? user.country)?.toUpperCase() ?? null,
+				lentOn,
+				dueOn,
+				cleanNote(input.note),
+				input.requestId ?? null,
+			),
+		event(db, id, "created", "creditor", {
+			direction: input.direction,
+			amountMinor,
+			currency,
+			lentOn,
+			dueOn,
+		}),
+	];
+	// Only money owed to the user gets a page to share; the user's own debts stay private.
+	let access: { url: string; code: string } | null = null;
+	if (input.direction === "owed_to_me") {
+		const issued = await issueAccess(db, id, baseUrl);
+		statements.push(issued.statement);
+		access = { url: issued.url, code: issued.code };
+	}
+	await db.batch(statements);
+	return { debt: await getDebt(db, user.id, id), access, repeated: false };
+}
+
+export interface ListDebtsInput {
+	status?: "open" | "closed" | "all";
+	direction?: Direction;
+	counterpartyName?: string;
+	currency?: string;
+}
+
+export async function listDebts(
+	db: D1Database,
+	userId: string,
+	filter: ListDebtsInput = {},
+): Promise<DebtWithBalance[]> {
+	const where = ["d.user_id = ?"];
+	const values: unknown[] = [userId];
+	const status = filter.status ?? "open";
+	if (status === "open") where.push("d.status IN ('open', 'disputed')");
+	if (status === "closed") where.push("d.status NOT IN ('open', 'disputed')");
+	if (filter.direction) {
+		where.push("d.direction = ?");
+		values.push(filter.direction);
+	}
+	if (filter.counterpartyName) {
+		where.push("d.counterparty_name LIKE ? ESCAPE '\\'");
+		values.push(`%${filter.counterpartyName.trim().replace(/[\\%_]/g, "\\$&")}%`);
+	}
+	if (filter.currency) {
+		where.push("d.currency = ?");
+		values.push(filter.currency.toUpperCase());
+	}
+	const { results } = await db
+		.prepare(
+			`${WITH_BALANCE} WHERE ${where.join(" AND ")} ORDER BY d.due_on IS NULL, d.due_on, d.created_at LIMIT 200`,
+		)
+		.bind(...values)
+		.all<DebtWithBalance>();
+	return results;
+}
+
+export interface UpdateDebtInput {
+	counterpartyName?: string;
+	note?: string;
+	dueOn?: string | null;
+	/** More money lent on the same debt. */
+	addAmount?: { amount: string; on?: string; reason?: string };
+	/** A corrected total, for mistakes. Needs a reason. */
+	correctTotal?: { amount: string; reason: string };
+}
+
+export async function updateDebt(
+	db: D1Database,
+	user: User,
+	debtId: string,
+	input: UpdateDebtInput,
+): Promise<DebtWithBalance> {
+	const debt = await getDebt(db, user.id, debtId);
+	requireOpen(debt);
+	const set: string[] = [];
+	const values: unknown[] = [];
+	const changes: Record<string, unknown> = {};
+	const statements: D1PreparedStatement[] = [];
+
+	if (input.counterpartyName !== undefined) {
+		set.push("counterparty_name = ?");
+		values.push((changes.counterpartyName = cleanName(input.counterpartyName)));
+	}
+	if (input.note !== undefined) {
+		set.push("note = ?");
+		values.push((changes.note = cleanNote(input.note)));
+	}
+	if (input.dueOn !== undefined) {
+		const dueOn = input.dueOn ? isoDate(input.dueOn, "due date") : null;
+		if (dueOn && dueOn < debt.lent_on)
+			throw new DomainError("The due date is before the lent date.");
+		set.push("due_on = ?");
+		values.push((changes.dueOn = dueOn));
+	}
+	let amount = debt.amount_minor;
+	if (input.addAmount) {
+		const added = toMinor(input.addAmount.amount, debt.currency);
+		const on = input.addAmount.on ? isoDate(input.addAmount.on) : today(user.timezone);
+		amount += added;
+		statements.push(
+			event(db, debt.id, "amount_added", "creditor", {
+				amountMinor: added,
+				on,
+				reason: cleanNote(input.addAmount.reason),
+			}),
+		);
+	}
+	if (input.correctTotal) {
+		const reason = cleanNote(input.correctTotal.reason);
+		if (!reason) throw new DomainError("A correction needs a reason, which the other person sees.");
+		const corrected = toMinor(input.correctTotal.amount, debt.currency);
+		if (corrected < debt.paid_minor) {
+			throw new DomainError(
+				`The total can't be less than what's already been paid (${formatMoney(debt.paid_minor, debt.currency)}).`,
+			);
+		}
+		statements.push(
+			event(db, debt.id, "amount_corrected", "creditor", {
+				fromMinor: amount,
+				toMinor: corrected,
+				reason,
+			}),
+		);
+		amount = corrected;
+	}
+	if (amount !== debt.amount_minor) {
+		set.push("amount_minor = ?");
+		values.push(amount);
+	}
+	if (Object.keys(changes).length) {
+		statements.push(event(db, debt.id, "details_updated", "creditor", changes));
+	}
+	if (!set.length && !statements.length) return debt;
+	if (set.length) {
+		statements.unshift(
+			db
+				.prepare(
+					`UPDATE debts SET ${set.join(", ")}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
+				)
+				.bind(...values, debt.id),
+		);
+	}
+	await db.batch(statements);
+	return getDebt(db, user.id, debt.id);
+}
+
+export async function closeDebt(
+	db: D1Database,
+	userId: string,
+	debtId: string,
+	outcome: CloseOutcome,
+	reason?: string,
+): Promise<DebtWithBalance> {
+	const debt = await getDebt(db, userId, debtId);
+	requireOpen(debt);
+	const note = cleanNote(reason);
+	await db.batch([
+		closeStatement(db, debt.id, outcome, note),
+		event(db, debt.id, "closed", "creditor", { outcome, reason: note }),
+	]);
+	return getDebt(db, userId, debt.id);
+}
+
+export function closeStatement(
+	db: D1Database,
+	debtId: string,
+	outcome: CloseOutcome,
+	reason: string | null,
+): D1PreparedStatement {
+	return db
+		.prepare(
+			`UPDATE debts SET status = ?, close_reason = ?,
+			   closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+			   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+			 WHERE id = ?`,
+		)
+		.bind(outcome, reason, debtId);
+}
+
+/** A new link and code for the debt page, if the old ones leaked. The old link stops working. */
+export async function regenerateAccess(
+	db: D1Database,
+	userId: string,
+	debtId: string,
+	baseUrl: string,
+) {
+	const debt = await getDebt(db, userId, debtId);
+	if (debt.direction !== "owed_to_me") {
+		throw new DomainError("Only money owed to you has a debt page to share.");
+	}
+	const issued = await issueAccess(db, debt.id, baseUrl);
+	await db.batch([issued.statement, event(db, debt.id, "access_regenerated", "creditor", {})]);
+	return { url: issued.url, code: issued.code };
+}
+
+export async function listEvents(db: D1Database, debtId: string): Promise<EventRow[]> {
+	const { results } = await db
+		.prepare("SELECT * FROM debt_events WHERE debt_id = ? ORDER BY id")
+		.bind(debtId)
+		.all<EventRow>();
+	return results;
+}

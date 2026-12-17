@@ -44,6 +44,7 @@ import {
 	LoginPage,
 	RecoveryCodes,
 } from "./pages.tsx";
+import { debtor } from "./debtor.tsx";
 
 type AppEnv = { Bindings: Env & { OAUTH_PROVIDER: OAuthHelpers } };
 type Ctx = Context<AppEnv>;
@@ -101,6 +102,7 @@ async function currentUser(c: Ctx) {
 
 app.get("/", (c) => c.html(<HomePage />));
 app.get("/health", (c) => c.json({ ok: true }));
+app.route("/d", debtor);
 
 // ---------------------------------------------------------------------------
 // Sign-in pages

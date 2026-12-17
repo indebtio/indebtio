@@ -23,13 +23,6 @@ const MCP_URL = "https://indebt.io/mcp";
 					<p class="hero-help">
 						Then follow the <a href="#connect">steps for Claude or ChatGPT</a>. Free and open source.
 					</p>
-					<p class="status">
-						<span class="status-dot" aria-hidden="true"></span>
-						<span
-							><strong>Early preview.</strong> Connecting and signing in work today; recording debts and
-							reminders come in the next release.</span
-						>
-					</p>
 				</div>
 			</div>
 
@@ -41,23 +34,23 @@ const MCP_URL = "https://indebt.io/mcp";
 				<div class="book-body" role="table" aria-label="Example debts">
 					<p class="ledger owed" role="row">
 						<span class="coin" role="img" aria-label="open"></span>
-						<span class="ledger-name" role="cell">Lars owes you</span>
-						<span class="ledger-amount" role="cell">2,000.00 DKK</span>
+						<span class="ledger-name" role="cell">Tom owes you</span>
+						<span class="ledger-amount" role="cell">200.00 EUR</span>
 					</p>
 					<p class="ledger owed" role="row">
 						<span class="coin half" role="img" aria-label="partly paid"></span>
-						<span class="ledger-name" role="cell">Mette owes you</span>
-						<span class="ledger-amount" role="cell">450.00 DKK</span>
+						<span class="ledger-name" role="cell">Sarah owes you</span>
+						<span class="ledger-amount" role="cell">60.00 EUR</span>
 					</p>
 					<p class="ledger" role="row">
 						<span class="coin" role="img" aria-label="open"></span>
-						<span class="ledger-name" role="cell">You owe Jonas</span>
+						<span class="ledger-name" role="cell">You owe James</span>
 						<span class="ledger-amount" role="cell">120.00 EUR</span>
 					</p>
 					<p class="ledger settled" role="row">
 						<span class="coin full" role="img" aria-label="settled"></span>
-						<span class="ledger-name" role="cell">Anna paid you back</span>
-						<span class="ledger-amount" role="cell">300.00 DKK</span>
+						<span class="ledger-name" role="cell">Emily paid you back</span>
+						<span class="ledger-amount" role="cell">40.00 EUR</span>
 					</p>
 				</div>
 				<figcaption class="book-key">
@@ -86,13 +79,13 @@ const MCP_URL = "https://indebt.io/mcp";
 				<p class="turn you">
 					<span class="who">you</span>
 					<span class="said">
-						Lars borrowed 2,000 kr. for the concert tickets. He'll pay me back by the end of January.
+						Tom borrowed €200 for the concert tickets. He'll pay me back by the end of January.
 					</span>
 				</p>
 				<p class="turn tool">
 					<span class="who"><span aria-hidden="true">→</span><span class="sr-only">Indebtio</span></span>
 					<span class="said"
-						><b>record_debt</b> Lars · 2,000.00 DKK · due 31 Jan · “Concert tickets”</span
+						><b>create_debt</b> Tom · 200.00 EUR · due 31 Jan · “Concert tickets”</span
 					>
 				</p>
 				<p class="turn tool">
@@ -104,7 +97,7 @@ const MCP_URL = "https://indebt.io/mcp";
 					<div class="said">
 						<p>Done. Here's a message you can send him:</p>
 						<blockquote>
-							Hi Lars, here's the note for the tickets so neither of us has to remember:
+							Hi Tom, here's the note for the tickets so neither of us has to remember:
 							indebt.io/d/k7q2mx (code 481 205). No rush before the 31st.
 						</blockquote>
 						<p>Want me to remind you on 1 February if it's still open?</p>
@@ -129,27 +122,27 @@ const MCP_URL = "https://indebt.io/mcp";
 						<div class="ledger-block" role="table" aria-label="Open debts">
 							<p class="ledger owed" role="row">
 								<span class="coin" role="img" aria-label="open"></span>
-								<span class="ledger-name" role="cell">Lars owes you</span>
-								<span class="ledger-amount" role="cell">2,000.00 DKK</span>
+								<span class="ledger-name" role="cell">Tom owes you</span>
+								<span class="ledger-amount" role="cell">200.00 EUR</span>
 							</p>
 							<p class="ledger owed" role="row">
 								<span class="coin half" role="img" aria-label="partly paid"></span>
-								<span class="ledger-name" role="cell">Mette owes you</span>
-								<span class="ledger-amount" role="cell">450.00 DKK</span>
+								<span class="ledger-name" role="cell">Sarah owes you</span>
+								<span class="ledger-amount" role="cell">60.00 EUR</span>
 							</p>
 							<p class="ledger" role="row">
 								<span class="coin" role="img" aria-label="open"></span>
-								<span class="ledger-name" role="cell">You owe Jonas</span>
+								<span class="ledger-name" role="cell">You owe James</span>
 								<span class="ledger-amount" role="cell">120.00 EUR</span>
 							</p>
 							<p class="ledger settled" role="row">
 								<span class="coin full" role="img" aria-label="settled"></span>
-								<span class="ledger-name" role="cell">Anna paid you back</span>
-								<span class="ledger-amount" role="cell">300.00 DKK</span>
+								<span class="ledger-name" role="cell">Emily paid you back</span>
+								<span class="ledger-amount" role="cell">40.00 EUR</span>
 							</p>
 						</div>
 						<p>
-							In total you're owed 2,450.00 DKK and owe about 895.00 DKK. Mette's is two weeks past
+							In total you're owed 260.00 EUR and owe 120.00 EUR. Sarah's is two weeks past
 							due. Want to send her a gentle note?
 						</p>
 					</div>
@@ -178,11 +171,11 @@ const MCP_URL = "https://indebt.io/mcp";
 					<span class="mono">indebt.io/d/k7q2mx</span>
 				</div>
 				<div class="debt-page-body">
-					<p class="quiet">Maja has a note about money between you.</p>
+					<p class="quiet">Emma has a note about money between you.</p>
 					<p class="ledger owed big">
 						<span class="coin" role="img" aria-label="open"></span>
 						<span class="ledger-name">Concert tickets</span>
-						<span class="ledger-amount">2,000.00 DKK</span>
+						<span class="ledger-amount">200.00 EUR</span>
 					</p>
 					<p class="quiet small">Lent 12 December · due 31 January</p>
 					<div class="debt-page-actions" aria-hidden="true">
@@ -195,7 +188,7 @@ const MCP_URL = "https://indebt.io/mcp";
 						Four equal choices: That's right, I've paid, Suggest a plan, Something's wrong.
 					</p>
 				</div>
-				<figcaption>Example. Debt pages arrive in the next release.</figcaption>
+				<figcaption>Example</figcaption>
 			</figure>
 		</section>
 	</div>
@@ -212,7 +205,7 @@ const MCP_URL = "https://indebt.io/mcp";
 			<li>
 				<h3>Tell it, in your own words</h3>
 				<p>
-					“Lars borrowed 2,000 kr.” “Mette paid me back half.” “I owe Jonas for dinner.” Your
+					“Tom borrowed €200.” “Sarah paid me back half.” “I owe James for dinner.” Your
 					assistant records it in any currency, both ways.
 				</p>
 			</li>
@@ -310,8 +303,8 @@ const MCP_URL = "https://indebt.io/mcp";
 				</details>
 			</div>
 			<p class="connect-end">
-				Once debts arrive in the next release, that's it: just tell your assistant <q
-					>Lars borrowed 2,000 kr. for the concert tickets.</q
+				That's it: just tell your assistant <q
+					>Tom borrowed €200 for the concert tickets.</q
 				>
 			</p>
 		</div>

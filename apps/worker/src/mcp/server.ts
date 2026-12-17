@@ -1,31 +1,33 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import { getMcpAuthContext } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getUser, updateUser, type User } from "../db/users.ts";
+import { registerDebtTools } from "./debt-tools.ts";
+import { LANGUAGE, requireWrite, result, userId, type ToolContext } from "./context.ts";
 
-export type AuthProps = { userId: string };
+export type { AuthProps } from "./context.ts";
 
 const INSTRUCTIONS = `Indebtio keeps track of money people owe the user (and money the user owes others), and helps them send kind, respectful reminders. It never collects debts or takes legal action.
 
-When a user connects for the first time, call get_account. If home currency, country or timezone are missing, ask the user and save them with update_account before anything else.`;
+When a user connects for the first time, call get_account. If home currency, country or timezone are missing, ask the user and save them with update_account before anything else.
 
-function userId(): string {
-	const props = getMcpAuthContext()?.props as AuthProps | undefined;
-	if (!props?.userId) throw new Error("Not signed in");
-	return props.userId;
-}
+When the user asks what's new or how things stand, call get_briefing. Show amounts with their currency. Indebtio records what both people say and never decides who is right.
 
-type ToolContext = { http?: { authInfo?: { scopes?: string[] } } };
+Dates. Every result has "now": today's date, weekday and timezone where the user lives. Use it to turn "yesterday", "last Friday" or "the 1st" into YYYY-MM-DD, and don't rely on your own idea of today. If a date could mean two things, ask.
 
-/** Tools that change data need the "write" scope; the user may have granted only "read". */
-function requireWrite(context: ToolContext): void {
-	if (!context.http?.authInfo?.scopes?.includes("write")) {
-		throw new Error(
-			'This assistant was only given read access. Reconnect Indebtio and allow "Create and change" to make changes.',
-		);
-	}
-}
+Finding debts. Tools that act on a debt take its debtId or, instead, person: the other person's name as the user says it. If several debts match, the error lists them; ask the user which one, don't guess.
+
+Repeats. When you record a debt or a payment, pass a requestId you make up (any unique string) and reuse it if you retry the same call, so nothing is recorded twice. If a tool says something looks like a repeat, check with the user before calling again with confirmDuplicate: true.
+
+Next steps. Many results include nextSteps: what to do or offer next, most important first. Follow them unless the user wants something else.
+
+Language. Indebtio's results, errors and pages are in English, but the user doesn't have to be:
+- Always talk to the user in the language they use with you. Translate Indebtio's results and errors into it; keep amounts, currencies, dates, names, links and codes exactly as given.
+- Anything you draft for the other person (the message that goes with the link, replies on the debt page, notes and reasons they'll see) goes in the user's language too, unless the user says the other person reads another language. Don't ask about it every time; follow what the user said earlier in the conversation.
+- The debt page itself is in English. If your message to the other person is in another language, you may add one short line saying the page is in English.
+- ${LANGUAGE.relaying}
+
+Tone. Anything for the other person is factual, kind and free of threats, pressure or legal language. Show it to the user before it's saved or sent.`;
 
 function accountView(user: User) {
 	return {
@@ -33,17 +35,9 @@ function accountView(user: User) {
 		homeCurrency: user.home_currency,
 		country: user.country,
 		timezone: user.timezone,
-		locale: user.locale,
 		retentionMonths: user.retention_months,
 		createdAt: user.created_at,
 		onboardingComplete: Boolean(user.home_currency && user.country && user.timezone),
-	};
-}
-
-function result(data: unknown) {
-	return {
-		content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
-		structuredContent: data as Record<string, unknown>,
 	};
 }
 
@@ -69,7 +63,7 @@ export function createServer(): McpServer {
 		async () => {
 			const user = await getUser(env.DB, userId());
 			if (!user) throw new Error("Account not found");
-			return result(accountView(user));
+			return result(accountView(user), user);
 		},
 	);
 
@@ -92,7 +86,7 @@ export function createServer(): McpServer {
 					.toUpperCase()
 					.refine((code) => currencyCodes.has(code), "Not an ISO 4217 currency code")
 					.optional()
-					.describe("ISO 4217 code, e.g. DKK, EUR, USD"),
+					.describe("ISO 4217 code, e.g. EUR, USD, GBP"),
 				country: z
 					.string()
 					.regex(/^[A-Za-z]{2}$/)
@@ -104,12 +98,6 @@ export function createServer(): McpServer {
 					.refine((zone) => timeZones.has(zone), "Not an IANA timezone")
 					.optional()
 					.describe("IANA timezone, e.g. Europe/Copenhagen"),
-				locale: z
-					.string()
-					.min(2)
-					.max(35)
-					.optional()
-					.describe("BCP 47 language tag, e.g. da-DK or en"),
 				retentionMonths: z
 					.union([z.literal(3), z.literal(12), z.literal(36)])
 					.optional()
@@ -124,13 +112,13 @@ export function createServer(): McpServer {
 				home_currency: input.homeCurrency,
 				country: input.country,
 				timezone: input.timezone,
-				locale: input.locale,
 				retention_months: input.retentionMonths,
 			});
 			if (!user) throw new Error("Account not found");
-			return result(accountView(user));
+			return result(accountView(user), user);
 		},
 	);
 
+	registerDebtTools(server);
 	return server;
 }
