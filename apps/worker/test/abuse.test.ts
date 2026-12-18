@@ -4,6 +4,7 @@ import { base64url } from "../src/crypto.ts";
 import { listReportedAccounts, reviewReport, setBlocked } from "../src/core/abuse.ts";
 import { createDebt, getDebt } from "../src/core/debts.ts";
 import { replyToDebtor, reportAbuse } from "../src/core/thread.ts";
+import { saveSubscription } from "../src/core/push.ts";
 import { createUser, updateUser } from "../src/db/users.ts";
 import { Browser, callTool, connect } from "./helpers.ts";
 
@@ -82,6 +83,43 @@ it("resumes or keeps reminders paused, and a new report starts over", async () =
 	await reviewReport(env.DB, debt.id, (await now()).abuse_reported_at!, "dismiss");
 	expect((await now()).abuse_reported_at).toBeNull();
 	expect(await t.account()).toBeUndefined();
+});
+
+it("alerts the operator's devices, without saying who or what", async () => {
+	await createUser(env.DB, "Operator", env.OPERATOR_USER_ID);
+	const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+		"deriveBits",
+	])) as CryptoKeyPair;
+	const p256dh = base64url(
+		new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer),
+	);
+	await saveSubscription(env.DB, env.OPERATOR_USER_ID, {
+		endpoint: "https://push.example/operator",
+		keys: { p256dh, auth: base64url(crypto.getRandomValues(new Uint8Array(16))) },
+	});
+	const t = await setUp();
+	const { access } = await createDebt(
+		env.DB,
+		t.user,
+		{ direction: "owed_to_me", counterpartyName: "Tom", amount: "5" },
+		links,
+	);
+	const path = new URL(access!.url).pathname;
+	const post = (body: Record<string, string>) => ({
+		method: "POST",
+		body: new URLSearchParams(body),
+	});
+	const browser = new Browser();
+	await browser.fetch(`${path}/code`, post({ code: access!.code }));
+
+	const pushed: string[] = [];
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		pushed.push(new Request(input).url);
+		return new Response(null, { status: 201 });
+	});
+	await browser.fetch(`${path}/message`, post({ message: "Hi" }));
+	await browser.fetch(`${path}/abuse`, post({ reason: "Rude" }));
+	await vi.waitFor(() => expect(pushed).toEqual(["https://push.example/operator"]));
 });
 
 // --- /admin behind Cloudflare Access ---------------------------------------

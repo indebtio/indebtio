@@ -17,6 +17,7 @@ export default defineConfig({
 					ACCESS_TEAM_DOMAIN: "test.cloudflareaccess.com",
 					ACCESS_AUD: "test-audience",
 					ADMIN_OPEN: "",
+					OPERATOR_USER_ID: "operator-user",
 					LINK_KEY: "dGVzdC1saW5rLWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g",
 					VAPID_PRIVATE_JWK: JSON.stringify(
 						generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({
