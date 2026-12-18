@@ -55,6 +55,11 @@ export function event(
 /** An event as tools return it: amounts stored as minor units (`amountMinor`) become decimals (`amount`). */
 export function eventView(row: EventRow, currency: string) {
 	const details: Record<string, unknown> = {};
+	// What someone wrote in an abuse report is only for the operator (abuse.ts). Tools
+	// answer the person who was reported, and seeing it could put the reporter at risk.
+	if (row.type === "abuse_report") {
+		return { type: row.type, by: row.actor, at: row.created_at, details };
+	}
 	for (const [key, value] of Object.entries(JSON.parse(row.payload) as Record<string, unknown>)) {
 		if (key.endsWith("Minor") && typeof value === "number") {
 			details[key.slice(0, -5)] = toDecimal(value, currency);
