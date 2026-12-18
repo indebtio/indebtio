@@ -592,7 +592,8 @@ function DebtPage(props: PageProps) {
 					<summary>Report abuse</summary>
 					<form method="post" action={`/d/${token}/abuse`} class="stack">
 						<p class="hint">
-							If these notes are threatening or harassing, tell us. We'll look at it.
+							If these notes are threatening or harassing, tell us. Reminders pause, and we'll read
+							your report and what {name} wrote here.
 						</p>
 						{errorFor("abuse")}
 						<div class="field">

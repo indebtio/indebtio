@@ -4,6 +4,7 @@
  */
 import { randomId } from "../crypto.ts";
 import type { User } from "../db/users.ts";
+import { requireNotBlocked } from "./abuse.ts";
 import { issueAccess, type Links } from "./access.ts";
 import { commit } from "./commit.ts";
 import { isoDate, today } from "./dates.ts";
@@ -185,6 +186,8 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 	};
 	const earlier = await findEarlier();
 	if (earlier) return earlier;
+	// Debts the user owes have no page, so nobody else is affected by them.
+	if (input.direction === "owed_to_me") await requireNotBlocked(db, user);
 	if (!input.confirmDuplicate) {
 		const { results: recent } = await db
 			.prepare(

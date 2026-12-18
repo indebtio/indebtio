@@ -159,6 +159,13 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 			`${abuse.map((n) => n.counterpartyName).join(", ")} reported the notes on their debt page as abusive. Tell the user plainly and calmly, without arguing for either side. Indebtio will review it.`,
 		);
 	}
+	for (const n of briefing.news.filter((n) => n.type === "abuse_reviewed")) {
+		steps.push(
+			n.details.reminders === "resumed"
+				? `Indebtio reviewed the report about ${n.counterpartyName}'s debt page. Reminders on that debt can go on.`
+				: `Indebtio reviewed the report about ${n.counterpartyName}'s debt page. Reminders on that debt stay paused. Tell the user plainly, and don't offer to draft more nudges to ${n.counterpartyName}.`,
+		);
+	}
 	for (const p of briefing.paymentsToConfirm) {
 		steps.push(
 			`${p.counterpartyName} reported paying ${p.amount.amount} ${p.amount.currency} on ${p.paidOn}. Ask the user whether they received it, then call respond_to_payment with paymentId ${p.id}.`,

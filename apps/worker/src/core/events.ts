@@ -22,6 +22,7 @@ export type EventType =
 	| "dispute_resolved"
 	| "message"
 	| "abuse_report"
+	| "abuse_reviewed"
 	| "closed"
 	| "reopened";
 
