@@ -41,6 +41,7 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 		"reply_to_debtor",
 		"respond_to_payment",
 		"schedule_reminder",
+		"undo_payment",
 		"update_account",
 		"update_debt",
 		"update_reminder",
