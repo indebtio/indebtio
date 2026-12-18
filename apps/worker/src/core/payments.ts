@@ -146,6 +146,10 @@ function settleIfPaid(db: D1Database, debtId: string, actor: Actor): D1PreparedS
 	];
 }
 
+/** A payment that a new one may be repeating. Takes the debt, amount, currency and REPEAT_WINDOW. */
+const LIKELY_REPEAT = `debt_id = ? AND amount_minor = ? AND currency = ? AND undone_at IS NULL
+	AND (status = 'pending' OR (reported_by = 'creditor' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)))`;
+
 /** A payment the creditor reports. It counts at once. */
 export async function recordPayment(
 	db: D1Database,
@@ -183,11 +187,20 @@ export async function recordPayment(
 			.prepare(
 				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
 				   fx_rate, paid_on, note, status, request_id, decided_at)
-				 VALUES (?, ?, 'creditor', ?, ?, ?, ?, ?, ?, 'confirmed', ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+				 VALUES (?, ?, 'creditor', ${
+						input.confirmDuplicate
+							? "?"
+							: // Another request may have recorded the same payment since checkRepeat looked. The
+								// missing amount makes the database refuse it; commit.ts has the message.
+								`CASE WHEN EXISTS (SELECT 1 FROM payments WHERE ${LIKELY_REPEAT}) THEN NULL ELSE ? END`
+					}, ?, ?, ?, ?, ?, 'confirmed', ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
 			)
 			.bind(
 				id,
 				debt.id,
+				...(input.confirmDuplicate
+					? []
+					: [debt.id, payment.amountMinor, payment.currency, REPEAT_WINDOW]),
 				payment.amountMinor,
 				payment.currency,
 				payment.convertedMinor,
@@ -228,11 +241,7 @@ async function checkRepeat(
 	{ amountMinor, currency }: { amountMinor: number; currency: string },
 ) {
 	const { results } = await db
-		.prepare(
-			`SELECT * FROM payments WHERE debt_id = ? AND amount_minor = ? AND currency = ? AND undone_at IS NULL
-			   AND (status = 'pending' OR (reported_by = 'creditor' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)))
-			 ORDER BY created_at DESC`,
-		)
+		.prepare(`SELECT * FROM payments WHERE ${LIKELY_REPEAT} ORDER BY created_at DESC`)
 		.bind(debt.id, amountMinor, currency, REPEAT_WINDOW)
 		.all<PaymentRow>();
 	const amount = formatMoney(amountMinor, currency);

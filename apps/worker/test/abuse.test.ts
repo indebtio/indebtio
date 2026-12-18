@@ -220,6 +220,8 @@ it("lets the operator review a report, and tells the user in the briefing", asyn
 	const html = await (await browser.fetch("/admin", as(operator))).text();
 	expect(html).toContain("operator@example.com");
 	expect(html).toContain("&lt;b&gt;Rude&lt;/b&gt;");
+	// How much Indebtio is used, as totals only.
+	expect(html).toMatch(/Debts recorded<\/dt><dd>[1-9]\d* /);
 	const reportedAt = (await env.DB.prepare("SELECT abuse_reported_at AS at FROM debts WHERE id = ?")
 		.bind(created.debt.id)
 		.first<{ at: string }>())!.at;
