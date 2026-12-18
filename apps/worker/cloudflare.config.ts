@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
 				// /admin, where the operator reviews abuse reports, sits behind Cloudflare
 				// Access (application "Indebtio admin"). Neither value is secret. If you host
 				// your own copy, use your own, or leave them empty to turn the page off.
-				ACCESS_TEAM_DOMAIN: bindings.text(production ? "kayas.cloudflareaccess.com" : ""),
+				ACCESS_TEAM_DOMAIN: bindings.text(production ? "indebtio.cloudflareaccess.com" : ""),
 				ACCESS_AUD: bindings.text(
 					production ? "227a87312ac88c66f704ef68af115481c0ea71e7e9350597aa388535ff339e52" : "",
 				),
