@@ -71,6 +71,11 @@ export default defineConfig(({ mode }) => {
 					namespace: "1001",
 					simple: { limit: 20, period: 60 },
 				}),
+				// REST API requests (per API key).
+				API_RATE_LIMIT: bindings.rateLimit({
+					namespace: "1003",
+					simple: { limit: 60, period: 60 },
+				}),
 				// How fast one account can record debts, each with a page to share (per user).
 				DEBT_RATE_LIMIT: bindings.rateLimit({
 					namespace: "1002",

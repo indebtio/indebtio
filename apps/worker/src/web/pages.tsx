@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx */
+import type { ApiKey } from "../db/api-keys.ts";
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
@@ -346,6 +347,7 @@ export function AccountPage(props: {
 	pushKey: string;
 	notificationDevices: number;
 	assistants: Assistant[];
+	apiKeys: ApiKey[];
 }) {
 	const noCodes = props.recoveryCodesLeft === 0;
 	const low = !noCodes && props.recoveryCodesLeft <= 2;
@@ -354,8 +356,8 @@ export function AccountPage(props: {
 		<Layout title="Your account" scripts={["/js/push.js"]}>
 			<h1>Hi {props.user.display_name}</h1>
 			<p class="lede">
-				Everything else happens in your AI assistant. This page manages how you sign in and get
-				notifications.
+				Everything else happens in your AI assistant. This page is for your sign-in, connections and
+				data.
 			</p>
 			{props.notice && (
 				<p class="notice" role="status">
@@ -457,18 +459,59 @@ export function AccountPage(props: {
 					Turn off notifications on this device
 				</button>
 			</section>
+			<section class="section" aria-labelledby="keys-title">
+				<h2 id="keys-title">API keys</h2>
+				<p>
+					For your own scripts. If you only use an assistant, you don't need one.{" "}
+					<a href="/api/v1/openapi.json">API description</a>
+				</p>
+				{props.apiKeys.map((key) => (
+					<form class="stack" method="post" action="/account/keys/remove">
+						<input type="hidden" name="id" value={key.id} />
+						<p>
+							<strong>{key.name}</strong>
+							<br />
+							<span class="hint">
+								{key.can_write ? "Can read and change your debts" : "Can read your debts"} ·{" "}
+								{key.last_used_at
+									? `last used ${connectedOn.format(new Date(key.last_used_at))}`
+									: "never used"}
+							</span>
+						</p>
+						<button type="submit" class="secondary wide" aria-label={`Delete ${key.name}`}>
+							Delete
+						</button>
+					</form>
+				))}
+				<details>
+					<summary>Make an API key</summary>
+					<form class="stack" method="post" action="/account/keys">
+						<div class="field">
+							<label for="key-name">What it's for</label>
+							<input id="key-name" name="name" class="input" maxlength={60} required />
+						</div>
+						<label class="check">
+							<input type="checkbox" name="write" value="yes" />
+							<span>It may also create, change and delete debts</span>
+						</label>
+						<button type="submit" class="secondary wide">
+							Make the key
+						</button>
+					</form>
+				</details>
+			</section>
 			<section class="section" aria-labelledby="data-title">
 				<h2 id="data-title">Your data</h2>
 				<p>
 					Closed debts are deleted after {props.user.retention_months} months. Ask your assistant to
-					change that to 3, 12 or 36 months.
+					change that to 3, 12 or 36 months. You can download a copy of everything at any time.
 				</p>
 				<div class="actions split">
 					<a class="button secondary" href="/account/export.json" download>
-						Download everything
+						All data (JSON)
 					</a>
 					<a class="button secondary" href="/account/export.csv" download>
-						Download a spreadsheet
+						Sheet (CSV)
 					</a>
 				</div>
 				<details>
@@ -563,6 +606,22 @@ function scopeLabel(scope: string): string {
 		default:
 			return scope;
 	}
+}
+
+export function ApiKeyPage(props: { apiKey: string }) {
+	return (
+		<Layout title="Your API key">
+			<h1>Your API key</h1>
+			<p class="lede">Copy it now. It isn't shown again.</p>
+			<p>
+				<code style="overflow-wrap: anywhere">{props.apiKey}</code>
+			</p>
+			<p>Anyone who has it can use your account, so keep it out of chats and shared code.</p>
+			<a class="button" href="/account">
+				Done
+			</a>
+		</Layout>
+	);
 }
 
 export function AccountDeletedPage() {
