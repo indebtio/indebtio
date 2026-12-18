@@ -156,7 +156,7 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 	const abuse = briefing.news.filter((n) => n.type === "abuse_report");
 	if (abuse.length) {
 		steps.push(
-			`${abuse.map((n) => n.counterpartyName).join(", ")} reported the notes on their debt page as abusive. Tell the user plainly and calmly, without arguing for either side. Indebtio will review it.`,
+			`${abuse.map((n) => n.counterpartyName).join(", ")} reported the notes on their debt page as abusive. Tell the user plainly and calmly, without arguing for either side. What they wrote is private, so it isn't shown; don't guess at it, and don't suggest asking them about it. Indebtio will review it.`,
 		);
 	}
 	for (const n of briefing.news.filter((n) => n.type === "abuse_reviewed")) {

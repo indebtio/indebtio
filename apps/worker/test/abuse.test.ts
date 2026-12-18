@@ -169,7 +169,12 @@ it("lets the operator review a report, and tells the user in the briefing", asyn
 			.first())!,
 		"<b>Rude</b>",
 	);
-	await callTool(token, "get_briefing");
+	// The user learns that there was a report, but not what it says.
+	const reported = await callTool(token, "get_briefing");
+	expect(reported.news.map((n: { type: string }) => n.type)).toEqual(["abuse_report"]);
+	const detail = await callTool(token, "get_debt", { debtId: created.debt.id });
+	expect(detail.timeline.map((e: { type: string }) => e.type)).toContain("abuse_report");
+	expect(JSON.stringify([reported, detail])).not.toContain("Rude");
 
 	await mockAccessKeys();
 	const browser = new Browser();
