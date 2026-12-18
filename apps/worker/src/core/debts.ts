@@ -5,6 +5,7 @@
 import { randomId } from "../crypto.ts";
 import type { User } from "../db/users.ts";
 import { issueAccess, type Links } from "./access.ts";
+import { commit } from "./commit.ts";
 import { isoDate, today } from "./dates.ts";
 import { DomainError, notFound } from "./errors.ts";
 import { event, type EventRow } from "./events.ts";
@@ -126,6 +127,13 @@ export interface CreateDebtInput {
 	confirmDuplicate?: boolean;
 }
 
+/** For a requestId that was used before with other details: nothing is recorded. */
+export function requestIdReused(what: string): DomainError {
+	return new DomainError(
+		`This requestId was already used for ${what}, so nothing was recorded. If this is a different action, call again with a new requestId.`,
+	);
+}
+
 /** How far back a near-identical record counts as a likely repeat. */
 export const REPEAT_WINDOW = "-10 minutes";
 
@@ -147,14 +155,36 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 	if (dueOn && dueOn < lentOn) throw new DomainError("The due date is before the lent date.");
 	const name = cleanName(input.counterpartyName);
 
-	if (input.requestId) {
-		const earlier = await db
+	/** The debt an earlier call with this requestId recorded. Its code can't be shown again. */
+	const findEarlier = async () => {
+		if (!input.requestId) return null;
+		const debt = await db
 			.prepare(`${WITH_BALANCE} WHERE d.user_id = ? AND d.request_id = ?`)
 			.bind(user.id, input.requestId)
 			.first<DebtWithBalance>();
-		// Already recorded by an earlier call with this requestId. The code can't be shown again.
-		if (earlier) return { debt: earlier, access: null, repeated: true };
-	}
+		if (!debt) return null;
+		// The total may have changed since, so compare with the amount first recorded.
+		const created = await db
+			.prepare("SELECT payload FROM debt_events WHERE debt_id = ? AND type = 'created'")
+			.bind(debt.id)
+			.first<{ payload: string }>();
+		const original = created
+			? (JSON.parse(created.payload) as { amountMinor: number }).amountMinor
+			: debt.amount_minor;
+		if (
+			original !== amountMinor ||
+			debt.currency !== currency ||
+			debt.direction !== input.direction ||
+			normalizeName(debt.counterparty_name) !== normalizeName(name)
+		) {
+			throw requestIdReused(
+				`a debt with ${debt.counterparty_name} (${formatMoney(original, debt.currency)})`,
+			);
+		}
+		return { debt, access: null, repeated: true };
+	};
+	const earlier = await findEarlier();
+	if (earlier) return earlier;
 	if (!input.confirmDuplicate) {
 		const { results: recent } = await db
 			.prepare(
@@ -206,7 +236,14 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 		statements.push(issued.statement);
 		access = { url: issued.url, code: issued.code };
 	}
-	await db.batch(statements);
+	try {
+		await commit(db, statements);
+	} catch (error) {
+		// The same call may have been recorded by another request a moment ago.
+		const earlier = await findEarlier();
+		if (earlier) return earlier;
+		throw error;
+	}
 	return { debt: await getDebt(db, user.id, id), access, repeated: false };
 }
 
@@ -256,6 +293,8 @@ export interface UpdateDebtInput {
 	addAmount?: { amount: string; on?: string; reason?: string };
 	/** A corrected total, for mistakes. Needs a reason. */
 	correctTotal?: { amount: string; reason: string };
+	/** Makes retries of addAmount safe: a second call with the same id changes nothing. */
+	requestId?: string;
 }
 
 export async function updateDebt(
@@ -265,6 +304,22 @@ export async function updateDebt(
 	input: UpdateDebtInput,
 ): Promise<DebtWithBalance> {
 	const debt = await getDebt(db, user.id, debtId);
+	const addedMinor = input.addAmount ? toMinor(input.addAmount.amount, debt.currency) : 0;
+	/** Whether an earlier call with this requestId already added the money. */
+	const alreadyAdded = async () => {
+		if (!input.requestId || !addedMinor) return false;
+		const earlier = await db
+			.prepare("SELECT payload FROM debt_events WHERE debt_id = ? AND request_id = ?")
+			.bind(debt.id, input.requestId)
+			.first<{ payload: string }>();
+		if (!earlier) return false;
+		const { amountMinor } = JSON.parse(earlier.payload) as { amountMinor: number };
+		if (amountMinor !== addedMinor) {
+			throw requestIdReused(`adding ${formatMoney(amountMinor, debt.currency)}`);
+		}
+		return true;
+	};
+	if (await alreadyAdded()) return debt;
 	requireOpen(debt);
 	const set: string[] = [];
 	const values: unknown[] = [];
@@ -286,18 +341,16 @@ export async function updateDebt(
 		set.push("due_on = ?");
 		values.push((changes.dueOn = dueOn));
 	}
-	let amount = debt.amount_minor;
+	const total = debt.amount_minor + addedMinor;
 	if (input.addAmount) {
-		const added = toMinor(input.addAmount.amount, debt.currency);
 		const on = input.addAmount.on ? isoDate(input.addAmount.on) : today(user.timezone);
-		amount += added;
-		statements.push(
-			event(db, debt.id, "amount_added", "creditor", {
-				amountMinor: added,
-				on,
-				reason: cleanNote(input.addAmount.reason),
-			}),
-		);
+		const details = { amountMinor: addedMinor, on, reason: cleanNote(input.addAmount.reason) };
+		statements.push(event(db, debt.id, "amount_added", "creditor", details, input.requestId));
+		if (!input.correctTotal) {
+			// Added to whatever the total is by then, so additions at the same moment both count.
+			set.push("amount_minor = amount_minor + ?");
+			values.push(addedMinor);
+		}
 	}
 	if (input.correctTotal) {
 		const reason = cleanNote(input.correctTotal.reason);
@@ -310,16 +363,14 @@ export async function updateDebt(
 		}
 		statements.push(
 			event(db, debt.id, "amount_corrected", "creditor", {
-				fromMinor: amount,
+				fromMinor: total,
 				toMinor: corrected,
 				reason,
 			}),
 		);
-		amount = corrected;
-	}
-	if (amount !== debt.amount_minor) {
-		set.push("amount_minor = ?");
-		values.push(amount);
+		// Corrects the total the user saw. If it changed since, NULL makes the write fail (commit.ts).
+		set.push("amount_minor = CASE WHEN amount_minor = ? THEN ? END");
+		values.push(debt.amount_minor, corrected);
 	}
 	if (Object.keys(changes).length) {
 		statements.push(event(db, debt.id, "details_updated", "creditor", changes));
@@ -334,7 +385,11 @@ export async function updateDebt(
 				.bind(...values, debt.id),
 		);
 	}
-	await db.batch(statements);
+	try {
+		await commit(db, statements);
+	} catch (error) {
+		if (!(await alreadyAdded())) throw error;
+	}
 	return getDebt(db, user.id, debt.id);
 }
 
@@ -348,7 +403,7 @@ export async function closeDebt(
 	const debt = await getDebt(db, userId, debtId);
 	requireOpen(debt);
 	const note = cleanNote(reason);
-	await db.batch([
+	await commit(db, [
 		closeStatement(db, debt.id, outcome, note),
 		event(db, debt.id, "closed", "creditor", { outcome, reason: note }),
 	]);
