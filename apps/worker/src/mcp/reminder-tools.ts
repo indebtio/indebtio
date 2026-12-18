@@ -40,6 +40,20 @@ const repeat = z
 			every: z.literal("days"),
 			count: z.number().int().min(CAP_DAYS).max(365).describe(`Every N days, at least ${CAP_DAYS}`),
 		}),
+		z.object({
+			every: z
+				.literal("installment")
+				.describe(
+					"Follows the accepted payment plan: goes off for each installment that isn't paid yet",
+				),
+			daysBefore: z
+				.number()
+				.int()
+				.min(0)
+				.max(6)
+				.optional()
+				.describe("How many days before each due date; default 0, on the day itself"),
+		}),
 	])
 	.describe("How often it repeats until the debt is paid. Leave it out for a one-off.");
 
@@ -48,7 +62,7 @@ const time = z
 	.optional()
 	.describe("Time of day in the user's timezone, HH:MM between 08:00 and 21:00. Default 09:00.");
 
-const MESSAGE = `The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. Kind, short and factual, no threats or pressure. ${LANGUAGE.drafting}`;
+const MESSAGE = `The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. ${LANGUAGE.drafting}`;
 
 export function registerReminderTools(server: McpServer): void {
 	const db = () => env.DB;
@@ -73,13 +87,16 @@ export function registerReminderTools(server: McpServer): void {
 		"schedule_reminder",
 		{
 			title: "Schedule a reminder",
-			description: `Schedules a reminder on a debt: once, or repeating until it's paid. When it comes due, Indebtio tells the user (push notification and get_briefing) with the message ready to send from their own chat app; it never contacts the other person. For money the user owes, it's a reminder for the user themselves. Rules the server enforces: one active reminder per debt, at most one every ${CAP_DAYS} days, only between 08:00 and 21:00, paused while disputed. Always show the user the exact message before scheduling.`,
+			description: `Schedules a reminder on a debt: once, repeating until it's paid, or with each installment of an accepted payment plan (repeat every: installment, without on). When it comes due, Indebtio tells the user (push notification and get_briefing) with the message ready to send from their own chat app; it never contacts the other person. For money the user owes, it's a reminder for the user themselves. Rules the server enforces: one active reminder per debt, at most one every ${CAP_DAYS} days, only between 08:00 and 21:00, paused while disputed. Always show the user the exact message before scheduling.`,
 			inputSchema: z.object({
 				...debtRef,
 				message: z.string().min(1).max(1000).describe(MESSAGE),
 				on: z
 					.string()
-					.describe('The first date, YYYY-MM-DD. Work it out from "now" in any result.'),
+					.optional()
+					.describe(
+						'The first date, YYYY-MM-DD. Work it out from "now" in any result. Needed unless the reminder follows the payment plan.',
+					),
 				time,
 				repeat: repeat.optional(),
 				stopAfter: z

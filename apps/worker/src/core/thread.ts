@@ -40,6 +40,9 @@ export interface PlanRow {
 	decided_at: string | null;
 }
 
+/** What working out installments needs to know about a payment. */
+export type CountedPayment = Pick<PaymentRow, "status" | "decided_at" | "converted_minor">;
+
 /** The longest plan accepted, in installments. */
 const MAX_INSTALLMENTS = 120;
 
@@ -308,8 +311,8 @@ export type InstallmentStatus = "paid" | "partly_paid" | "due" | "overdue";
  */
 export function installments(
 	plan: PlanRow,
-	debt: DebtWithBalance,
-	payments: PaymentRow[],
+	debt: Pick<DebtWithBalance, "amount_minor" | "paid_minor">,
+	payments: CountedPayment[],
 	on = today(),
 ) {
 	const decidedAt = plan.decided_at ?? plan.created_at;

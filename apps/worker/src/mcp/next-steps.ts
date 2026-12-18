@@ -8,6 +8,7 @@ import { balanceMinor, OPEN_STATUSES, type DebtWithBalance } from "../core/debts
 import type { debtDetail } from "../core/detail.ts";
 import { formatMoney } from "../core/money.ts";
 import type { PaymentRow } from "../core/payments.ts";
+import type { ReminderRow } from "../core/reminders.ts";
 import { LANGUAGE } from "./context.ts";
 
 const balance = (debt: DebtWithBalance) => formatMoney(balanceMinor(debt), debt.currency);
@@ -89,6 +90,19 @@ export function afterReply(debt: DebtWithBalance): string[] {
 	return [
 		`Indebtio doesn't notify ${debt.counterparty_name}. Offer the user a one-line message to send them, saying there's an answer on the debt page (the link they already have). ${LANGUAGE.drafting}`,
 	];
+}
+
+/** After accepting a payment plan, with the debt's active reminder if it has one. */
+export function afterPlan(debt: DebtWithBalance, reminder: ReminderRow | null): string {
+	const name = debt.counterparty_name;
+	if (reminder?.follows_plan) {
+		return `The reminder for ${name} follows the new plan from now on. Read its message with list_reminders and check it still fits.`;
+	}
+	const how =
+		"repeat {every: installment}, with {link} and, if the user likes, {amount} in the message";
+	return reminder
+		? `This debt has a reminder with its own dates. Offer to make it follow the plan instead, so the user is reminded of each unpaid installment: update_reminder with ${how}.`
+		: `Offer to remind the user of each installment that isn't paid yet: schedule_reminder with ${how}. ${LANGUAGE.drafting}`;
 }
 
 export function afterClose(debt: DebtWithBalance): string[] {

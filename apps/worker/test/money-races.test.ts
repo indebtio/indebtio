@@ -143,3 +143,28 @@ it("refuses a requestId reused for something else", async () => {
 		expect.stringContaining("already used for a debt"),
 	]);
 });
+
+it("counts identical payments that arrive at once only once, unless told otherwise", async () => {
+	const t = await setUp();
+	const failed = await failures([t.pay("100"), t.pay("100"), t.pay("100")]);
+	expect(failed).toHaveLength(2);
+	for (const message of failed) expect(message).toContain("looks like a repeat");
+	expect((await t.now()).paid_minor).toBe(10000);
+	expect(await t.events("payment_recorded")).toHaveLength(1);
+
+	// Different requestIds don't make it a different payment, but the user's word does.
+	expect(await failures([t.pay("100", "a"), t.pay("100", "b")])).toHaveLength(2);
+	const again = { amount: "100", confirmDuplicate: true };
+	await Promise.all([
+		recordPayment(env.DB, t.user, t.debt.id, again),
+		recordPayment(env.DB, t.user, t.debt.id, again),
+	]);
+	expect((await t.now()).paid_minor).toBe(30000);
+});
+
+it("gives every copy of one call the same payment", async () => {
+	const t = await setUp();
+	const results = await Promise.all([t.pay("100", "same"), t.pay("100", "same")]);
+	expect(new Set(results.map((r) => r.payment.id)).size).toBe(1);
+	expect((await t.now()).paid_minor).toBe(10000);
+});

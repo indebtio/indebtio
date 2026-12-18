@@ -18,6 +18,11 @@ const REFUSALS: [code: string, message: string][] = [
 		"money_rule:below_paid",
 		"The total can't be less than what's already been paid, and a payment was just recorded. Look at the debt again.",
 	],
+	// recordPayment leaves out the amount if the same payment was just recorded.
+	[
+		"NOT NULL constraint failed: payments.amount_minor",
+		"This looks like a repeat: the same payment was recorded at the same moment, so this one wasn't. If the user means a second payment, call again with confirmDuplicate: true. Otherwise there's nothing to do.",
+	],
 	// updateDebt sets a corrected total to NULL if the total isn't the one it read.
 	[
 		"NOT NULL constraint failed: debts.amount_minor",

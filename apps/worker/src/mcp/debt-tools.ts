@@ -27,6 +27,7 @@ import {
 	respondToPayment,
 	undoPayment,
 } from "../core/payments.ts";
+import { followNewPlan } from "../core/reminders.ts";
 import { replyToDebtor } from "../core/thread.ts";
 import {
 	currentUser,
@@ -426,10 +427,12 @@ export function registerDebtTools(server: McpServer): void {
 			const user = await currentUser();
 			const found = await find(user.id, { debtId, person, direction: direction ?? "owed_to_me" });
 			const debt = await replyToDebtor(db(), user.id, found.id, input);
-			return result(
-				{ debt: debtView(debt, user.timezone), nextSteps: next.afterReply(debt) },
-				user,
-			);
+			const nextSteps = next.afterReply(debt);
+			if (input.plan === "accept") {
+				const reminder = await followNewPlan(db(), user, debt);
+				nextSteps.push(next.afterPlan(debt, reminder));
+			}
+			return result({ debt: debtView(debt, user.timezone), nextSteps }, user);
 		},
 	);
 }

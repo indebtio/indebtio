@@ -14,6 +14,7 @@ import {
 	type ReportedDebt,
 } from "../core/abuse.ts";
 import { DomainError } from "../core/errors.ts";
+import { productCounts, type ProductCount } from "../core/stats.ts";
 import { Layout } from "./pages.tsx";
 
 type AdminEnv = { Bindings: Env; Variables: { operator: string } };
@@ -29,9 +30,12 @@ admin.use(async (c, next) => {
 });
 
 async function page(c: Context<AdminEnv>, error?: string) {
-	const accounts = await listReportedAccounts(c.env.DB);
+	const [accounts, counts] = await Promise.all([
+		listReportedAccounts(c.env.DB),
+		productCounts(c.env.DB),
+	]);
 	return c.html(
-		<AdminPage accounts={accounts} operator={c.get("operator")} error={error} />,
+		<AdminPage accounts={accounts} counts={counts} operator={c.get("operator")} error={error} />,
 		error ? 409 : 200,
 	);
 }
@@ -78,7 +82,12 @@ const formatter = new Intl.DateTimeFormat("en-GB", {
 });
 const date = (iso: string) => formatter.format(new Date(iso));
 
-function AdminPage(props: { accounts: ReportedAccount[]; operator: string; error?: string }) {
+function AdminPage(props: {
+	accounts: ReportedAccount[];
+	counts: ProductCount[];
+	operator: string;
+	error?: string;
+}) {
 	const waiting = props.accounts.reduce((sum, a) => sum + a.waiting, 0);
 	return (
 		<Layout title="Abuse reports">
@@ -96,6 +105,20 @@ function AdminPage(props: { accounts: ReportedAccount[]; operator: string; error
 			{props.accounts.map((account) => (
 				<Account account={account} />
 			))}
+			<section class="section" aria-labelledby="counts-title">
+				<h2 id="counts-title">In use</h2>
+				<dl class="facts">
+					{props.counts.map((count) => (
+						<div>
+							<dt>{count.label}</dt>
+							<dd>
+								{count.total} <span class="hint">({count.recent} in 30 days)</span>
+							</dd>
+						</div>
+					))}
+				</dl>
+				<p class="hint">Deleted accounts and debts aren't counted.</p>
+			</section>
 			<p class="hint">
 				Signed in as {props.operator}. Only read what you need to judge a report. An account with{" "}
 				{REPORTS_TO_BLOCK} debts waiting can't make new debt pages until they're reviewed.

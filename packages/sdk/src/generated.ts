@@ -700,10 +700,10 @@ export type UndoPaymentInput = {
 
 export type ScheduleReminderInput = {
 	debtId: string;
-	/** The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent. */
+	/** The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent. */
 	message: string;
-	/** The first date, YYYY-MM-DD. Work it out from "now" in any result. */
-	on: string;
+	/** The first date, YYYY-MM-DD. Work it out from "now" in any result. Needed unless the reminder follows the payment plan. */
+	on?: string;
 	/** Time of day in the user's timezone, HH:MM between 08:00 and 21:00. Default 09:00. */
 	time?: string;
 	/** How often it repeats until the debt is paid. Leave it out for a one-off. */
@@ -717,6 +717,11 @@ export type ScheduleReminderInput = {
 		every: "days";
 		/** Every N days, at least 7 */
 		count: number;
+	} | {
+		/** Follows the accepted payment plan: goes off for each installment that isn't paid yet */
+		every: "installment";
+		/** How many days before each due date; default 0, on the day itself */
+		daysBefore?: number;
 	};
 	/** Stop after this many reminders. Leave out to continue until paid. */
 	stopAfter?: number;
@@ -724,7 +729,7 @@ export type ScheduleReminderInput = {
 
 export type UpdateReminderInput = {
 	reminderId: string;
-	/** The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent. */
+	/** The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent. */
 	message?: string;
 	/** The next date, YYYY-MM-DD */
 	on?: string;
@@ -741,6 +746,11 @@ export type UpdateReminderInput = {
 		every: "days";
 		/** Every N days, at least 7 */
 		count: number;
+	} | {
+		/** Follows the accepted payment plan: goes off for each installment that isn't paid yet */
+		every: "installment";
+		/** How many days before each due date; default 0, on the day itself */
+		daysBefore?: number;
 	} | null;
 	stopAfter?: number | null;
 	/** Cancel the reminder */
@@ -880,7 +890,7 @@ export const operations = {
 		method: "POST",
 		path: "/debts/{debtId}/reminders",
 		summary: "Schedule a reminder that you send yourself when it's due",
-		required: ["debtId","message","on"],
+		required: ["debtId","message"],
 		fields: { debtId: "string", message: "string", on: "string", time: "string", repeat: "json", stopAfter: "number" },
 	},
 	updateReminder: {

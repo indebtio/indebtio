@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import { addInterval } from "../src/core/dates.ts";
+import { getDebt } from "../src/core/debts.ts";
+import { proposePlan } from "../src/core/thread.ts";
 import { runDueReminders } from "../src/core/reminders.ts";
 import { Browser, callTool, connectSession, toolError } from "./helpers.ts";
 
@@ -216,4 +218,154 @@ it("reminds the user about money they owe, with a note instead of a link", async
 		d.message.title.includes("Sarah"),
 	);
 	expect(due[0]!.message.title).toBe("Reminder: you owe Sarah EUR 40.00");
+});
+
+it("keeps a weekly reminder on its day when the cron job starts a little earlier", async () => {
+	const { token, debtId, today, userId } = await setUp("Nora");
+	await callTool(token, "schedule_reminder", {
+		person: "Tom",
+		message,
+		on: addInterval(today, "day", 1),
+		repeat: { every: "week" },
+	});
+	for (const seconds of [50, 2, 30, 0]) {
+		const { next_at: due } = await nextAt(debtId);
+		expect(await run(userId, new Date(Date.parse(due!) + seconds * 1000))).toHaveLength(1);
+		const days = (Date.parse((await nextAt(debtId)).next_at!) - Date.parse(due!)) / 86_400_000;
+		expect(Math.round(days)).toBe(7);
+	}
+});
+
+it("handles many due reminders without a query for each", async () => {
+	const { token, today, userId } = await setUp("Liam");
+	for (let n = 0; n < 15; n++) {
+		await callTool(token, "create_debt", {
+			direction: "owed_by_me",
+			counterpartyName: `Person ${n}`,
+			amount: "10",
+		});
+		await callTool(token, "schedule_reminder", {
+			person: `Person ${n}`,
+			message: "Pay back",
+			on: addInterval(today, "day", 1),
+		});
+	}
+	// One query reads them all and one batch writes: a run gets only 50 queries.
+	let reads = 0;
+	let batches = 0;
+	const counted = {
+		prepare: (sql: string) => {
+			if (sql.startsWith("SELECT")) reads++;
+			return env.DB.prepare(sql);
+		},
+		batch: (statements: D1PreparedStatement[]) => {
+			batches++;
+			return env.DB.batch(statements);
+		},
+	} as unknown as D1Database;
+	const now = new Date(Date.parse(`${addInterval(today, "day", 1)}T12:00:00Z`));
+	const due = (await runDueReminders(counted, now)).filter((d) => d.userId === userId);
+	expect(due).toHaveLength(15);
+	expect([reads, batches]).toEqual([1, 1]);
+	const left = env.DB.prepare(
+		"SELECT COUNT(*) AS n FROM reminders WHERE user_id = ? AND status = 'active'",
+	).bind(userId);
+	expect(await left.first("n")).toBe(0);
+});
+
+// --- Following a payment plan ------------------------------------------------
+
+const planMessage = "Hi Tom, the next {amount} is due. Everything is here: {link}";
+
+async function withPlan(name: string, installment = "50", startIn = 10) {
+	const t = await setUp(name);
+	const propose = async (amount: string, days: number) => {
+		await proposePlan(env.DB, await getDebt(env.DB, t.userId, t.debtId), {
+			installment: amount,
+			interval: "weekly",
+			startOn: addInterval(t.today, "day", days),
+		});
+		return callTool(t.token, "reply_to_debtor", { person: "Tom", plan: "accept" });
+	};
+	return { ...t, propose, accepted: await propose(installment, startIn) };
+}
+
+it("reminds of each unpaid installment, with what's left of it", async () => {
+	const t = await withPlan("Ava");
+	expect(t.accepted.nextSteps.join(" ")).toContain("every: installment");
+	const { reminder } = await callTool(t.token, "schedule_reminder", {
+		person: "Tom",
+		message: planMessage,
+		repeat: { every: "installment", daysBefore: 2 },
+	});
+	expect(reminder.repeat).toBe(
+		"with each unpaid installment of the payment plan, 2 days before it's due",
+	);
+	expect(reminder.next.date).toBe(addInterval(t.today, "day", 8));
+
+	// Part of the first installment is paid: the reminder is about the rest.
+	await callTool(t.token, "record_payment", { person: "Tom", amount: "20" });
+	const [first] = await run(t.userId, after((await nextAt(t.debtId)).next_at!));
+	expect(first!.message.body).toContain("EUR 30.00 due ");
+	const { remindersDue } = await callTool(t.token, "get_briefing");
+	expect(remindersDue[0].text).toBe(
+		planMessage.replace("{amount}", "EUR 30.00").replace("{link}", t.link),
+	);
+
+	// The first two are paid: the second is skipped, and the third comes a week later.
+	await callTool(t.token, "record_payment", { person: "Tom", amount: "80" });
+	const second = (await nextAt(t.debtId)).next_at!;
+	expect(second.slice(0, 10)).toBe(addInterval(t.today, "day", 15));
+	expect(await run(t.userId, after(second))).toEqual([]);
+	const third = (await nextAt(t.debtId)).next_at!;
+	expect(third.slice(0, 10)).toBe(addInterval(t.today, "day", 22));
+	expect((await run(t.userId, after(third)))[0]!.message.body).toContain("EUR 50.00 due ");
+	// The fourth is the last one.
+	const fourth = (await nextAt(t.debtId)).next_at!;
+	expect(await run(t.userId, after(fourth))).toHaveLength(1);
+	expect(await nextAt(t.debtId)).toEqual({ next_at: null, status: "ended" });
+});
+
+it("follows a new plan, and can switch between the plan and its own dates", async () => {
+	const t = await withPlan("Ella");
+	const own = { person: "Tom", message, on: addInterval(t.today, "day", 3) };
+	await callTool(t.token, "schedule_reminder", own);
+	const followed = await callTool(t.token, "update_reminder", {
+		person: "Tom",
+		message: planMessage,
+		repeat: { every: "installment" },
+	});
+	expect(followed.reminder.next.date).toBe(addInterval(t.today, "day", 10));
+	const later = await callTool(t.token, "update_reminder", { person: "Tom", time: "11:00" });
+	expect(later.reminder.next).toMatchObject({
+		date: addInterval(t.today, "day", 10),
+		time: "11:00",
+	});
+
+	const replaced = await t.propose("100", 20);
+	expect(replaced.nextSteps.join(" ")).toContain("follows the new plan");
+	expect((await nextAt(t.debtId)).next_at!.slice(0, 10)).toBe(addInterval(t.today, "day", 20));
+
+	expect(await toolError(t.token, "update_reminder", { person: "Tom", on: own.on })).toContain(
+		"follows the payment plan",
+	);
+	// {amount} has no meaning without the plan.
+	const alone = { person: "Tom", on: own.on, repeat: null };
+	expect(await toolError(t.token, "update_reminder", alone)).toContain("{amount} only works");
+	const back = await callTool(t.token, "update_reminder", { ...alone, message });
+	expect(back.reminder).toMatchObject({ repeat: "once", next: { date: own.on } });
+});
+
+it("needs an accepted plan to follow, and a date otherwise", async () => {
+	const { token } = await setUp("Hugo");
+	expect(
+		await toolError(token, "schedule_reminder", {
+			person: "Tom",
+			message,
+			repeat: { every: "installment" },
+		}),
+	).toContain("no accepted payment plan");
+	expect(await toolError(token, "schedule_reminder", { person: "Tom", message })).toContain(
+		"Which date?",
+	);
 });
