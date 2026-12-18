@@ -29,16 +29,20 @@ import {
 	createUser,
 	findGoogleUser,
 	findPasskey,
+	forgetConsents,
 	getUser,
 	listPasskeyIds,
 	regenerateRecoveryCodes,
+	removeGoogle,
 	touchPasskey,
 	useRecoveryCode,
+	type User,
 } from "../db/users.ts";
 import {
 	AccountDeletedPage,
 	AccountPage,
 	ConsentPage,
+	type Assistant,
 	type ConnectingClient,
 	ErrorPage,
 	GoogleSignUpPage,
@@ -154,23 +158,29 @@ async function connectingClient(c: Ctx, next: string): Promise<ConnectingClient 
 app.get("/account", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account");
-	const [passkeys, codesLeft, google, devices] = await Promise.all([
+	const [passkeys, codesLeft, google, devices, assistants] = await Promise.all([
 		listPasskeyIds(c.env.DB, user.id),
 		countUnusedRecoveryCodes(c.env.DB, user.id),
 		c.env.DB.prepare("SELECT 1 FROM credentials WHERE type = 'google' AND user_id = ?")
 			.bind(user.id)
 			.first(),
 		countSubscriptions(c.env.DB, user.id),
+		connectedAssistants(c.env.OAUTH_PROVIDER, user.id),
 	]);
 	const notice =
 		c.req.query("recovered") === "1"
 			? "You signed in with a recovery code. Add a passkey on this device so you don't run out."
 			: c.req.query("google") === "connected"
 				? "Google is connected. You can now sign in with it."
-				: undefined;
+				: c.req.query("google") === "removed"
+					? "Google is disconnected. You can't sign in with it any more."
+					: c.req.query("assistant") === "removed"
+						? "Disconnected. That assistant can't see or change anything any more."
+						: undefined;
 	const error = {
 		failed: "Connecting Google didn't complete. Try again.",
 		taken: "That Google account already belongs to another Indebtio account.",
+		needed: "Google is your only way to sign in. Add a passkey or make recovery codes first.",
 	}[c.req.query("google") ?? ""];
 	return c.html(
 		<AccountPage
@@ -183,6 +193,7 @@ app.get("/account", async (c) => {
 			error={error}
 			pushKey={vapidPublicKey(c.env.VAPID_PRIVATE_JWK)}
 			notificationDevices={devices}
+			assistants={assistants}
 		/>,
 	);
 });
@@ -282,6 +293,49 @@ app.post("/account/delete", async (c) => {
 	// The tokens already stopped working with the account; this clears them away.
 	c.executionCtx.waitUntil(revokeAllGrants(c.env.OAUTH_PROVIDER, user.id));
 	return c.html(<AccountDeletedPage />);
+});
+
+/** The assistants a user connected, newest first. One may appear twice, from two devices. */
+async function connectedAssistants(oauth: OAuthHelpers, userId: string): Promise<Assistant[]> {
+	const { items } = await oauth.listUserGrants(userId, { limit: 20 });
+	const names = new Map<string, Promise<string>>();
+	const nameOf = async (clientId: string) => {
+		try {
+			return (await oauth.lookupClient(clientId))?.clientName || "Unnamed assistant";
+		} catch {
+			return "Unnamed assistant"; // its metadata page is gone
+		}
+	};
+	for (const { clientId } of items) {
+		if (!names.has(clientId)) names.set(clientId, nameOf(clientId));
+	}
+	const assistants = await Promise.all(
+		items.map(async (grant) => ({
+			grantId: grant.id,
+			name: await names.get(grant.clientId)!,
+			canWrite: grant.scope.includes("write"),
+			connectedAt: new Date(grant.createdAt * 1000),
+		})),
+	);
+	return assistants.sort((a, b) => b.connectedAt.getTime() - a.connectedAt.getTime());
+}
+
+app.post("/account/assistants/remove", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	const grantId = field(await c.req.formData(), "grantId");
+	if (!grantId || grantId.includes(":")) return c.redirect("/account", 303);
+	// Only this user's grants are found under their id.
+	await c.env.OAUTH_PROVIDER.revokeGrant(grantId, user.id);
+	await forgetConsents(c.env.DB, user.id);
+	return c.redirect("/account?assistant=removed", 303);
+});
+
+app.post("/account/google/remove", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	const removed = await removeGoogle(c.env.DB, user.id);
+	return c.redirect(`/account?google=${removed ? "removed" : "needed"}`, 303);
 });
 
 async function revokeAllGrants(oauth: OAuthHelpers, userId: string): Promise<void> {
@@ -504,6 +558,12 @@ function authorizeError(c: Ctx, error: unknown) {
 	throw error;
 }
 
+/** What a remembered approval is tied to: this user, until they disconnect an assistant. */
+const rememberFor = (c: Ctx, user: User) => ({
+	secret: c.env.CONSENT_SECRET,
+	subject: user.consent_version ? `${user.id}.${user.consent_version}` : user.id,
+});
+
 app.get("/authorize", async (c) => {
 	try {
 		const oauth = c.env.OAUTH_PROVIDER;
@@ -518,7 +578,7 @@ app.get("/authorize", async (c) => {
 		const offered = authRequest.scope.includes("write")
 			? authRequest
 			: { ...authRequest, scope: [...authRequest.scope, "write"] };
-		const remember = { secret: c.env.CONSENT_SECRET, subject: user.id };
+		const remember = rememberFor(c, user);
 		// A remembered approval skips this page only if it covered everything offered.
 		// An older read-only approval shows the page again, so the user can allow changes.
 		if (await oauth.isConsentRemembered(c.req.raw, offered, remember)) {
@@ -557,7 +617,7 @@ app.post("/authorize", async (c) => {
 		}
 		const approved = await oauth.approveConsent(c.req.raw, handle, {
 			scope: form.getAll("scope").filter((value) => typeof value === "string"),
-			remember: { secret: c.env.CONSENT_SECRET, subject: user.id },
+			remember: rememberFor(c, user),
 		});
 		const { redirectTo } = await oauth.completeAuthorization({
 			request: approved.request,

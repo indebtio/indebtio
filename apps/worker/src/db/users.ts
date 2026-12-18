@@ -11,6 +11,8 @@ export interface User {
 	briefing_seen_at: string | null;
 	/** Set by the operator after abuse reports: no new debt pages. */
 	blocked_at: string | null;
+	/** Part of what a remembered approval is tied to; see forgetConsents. */
+	consent_version: number;
 	created_at: string;
 	updated_at: string;
 }
@@ -125,6 +127,30 @@ export async function addGoogle(db: D1Database, userId: string, subject: string)
 	await db
 		.prepare("INSERT INTO credentials (id, user_id, type, external_id) VALUES (?, ?, 'google', ?)")
 		.bind(randomId(), userId, subject)
+		.run();
+}
+
+/**
+ * Removes Google as a sign-in method. Refuses if it's the only one, which would
+ * lock the user out: there is no email to recover with.
+ */
+export async function removeGoogle(db: D1Database, userId: string): Promise<boolean> {
+	const { meta } = await db
+		.prepare(
+			`DELETE FROM credentials WHERE user_id = ?1 AND type = 'google' AND EXISTS (
+			   SELECT 1 FROM credentials WHERE user_id = ?1
+			     AND (type = 'passkey' OR (type = 'recovery_code' AND used_at IS NULL)))`,
+		)
+		.bind(userId)
+		.run();
+	return meta.changes > 0;
+}
+
+/** Makes browsers forget which assistants this user approved. */
+export async function forgetConsents(db: D1Database, userId: string): Promise<void> {
+	await db
+		.prepare("UPDATE users SET consent_version = consent_version + 1 WHERE id = ?")
+		.bind(userId)
 		.run();
 }
 
