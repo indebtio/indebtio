@@ -1,0 +1,21 @@
+---
+import Base from "./Base.astro";
+
+interface Props {
+	title: string;
+	description: string;
+	heading: string;
+	/** When the text last changed, e.g. "18 December 2026". */
+	updated: string;
+}
+
+const { title, description, heading, updated } = Astro.props;
+---
+
+<Base title={title} description={description}>
+	<article class="prose wrap">
+		<h1>{heading}</h1>
+		<p class="quiet">Last updated {updated}</p>
+		<slot />
+	</article>
+</Base>
