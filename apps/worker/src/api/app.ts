@@ -6,11 +6,12 @@ import { Hono, type Context } from "hono";
 import type { z } from "zod";
 import { DomainError, RateLimitError } from "../core/errors.ts";
 import { exportJson } from "../core/export.ts";
+import { createWebhook, deleteWebhook, listWebhooks } from "../core/webhooks.ts";
 import { findApiKey, type ApiKey } from "../db/api-keys.ts";
 import { asApiUser, currentUser } from "../mcp/context.ts";
 import { openApi } from "./openapi.ts";
 import { callerSchema, ROUTES, tool, type Route } from "./routes.ts";
-import type { error } from "./schemas.ts";
+import { webhookInput, type error } from "./schemas.ts";
 
 type ApiEnv = { Bindings: Env; Variables: { key: ApiKey } };
 type ApiError = z.infer<typeof error>["error"];
@@ -51,6 +52,9 @@ api.use(async (c, next) => {
 });
 
 api.onError((error, c) => {
+	if (error instanceof InvalidInput) {
+		return fail(c, 400, "invalid_request", error.message, error.issues);
+	}
 	if (error instanceof RateLimitError) {
 		c.header("Retry-After", "60");
 		return fail(c, 429, "rate_limited", error.message);
@@ -66,24 +70,40 @@ api.onError((error, c) => {
 
 api.notFound((c) => fail(c, 404, "not_found", "There's nothing at this address."));
 
-async function run(c: Context<ApiEnv>, route: Route) {
+/** Input that doesn't fit the schema; answered as a 400. */
+class InvalidInput extends Error {
+	constructor(
+		message: string,
+		readonly issues?: ApiError["issues"],
+	) {
+		super(message);
+	}
+}
+
+/** The query (GET, DELETE) or JSON body, checked. */
+async function readInput<T extends z.ZodType>(c: Context<ApiEnv>, schema: T): Promise<z.output<T>> {
 	let sent: unknown = {};
-	if (route.method === "get" || route.method === "delete") sent = c.req.query();
+	if (c.req.method === "GET" || c.req.method === "DELETE") sent = c.req.query();
 	else {
 		const text = await c.req.text();
 		try {
 			if (text) sent = JSON.parse(text);
 		} catch {
-			return fail(c, 400, "invalid_request", "The body isn't valid JSON.");
+			throw new InvalidInput("The body isn't valid JSON.");
 		}
 	}
-	const parsed = callerSchema(route).safeParse(sent);
-	if (!parsed.success) {
-		const issues = parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
-		return fail(c, 400, "invalid_request", "The input isn't valid.", issues);
-	}
+	const parsed = schema.safeParse(sent);
+	if (parsed.success) return parsed.data;
+	throw new InvalidInput(
+		"The input isn't valid.",
+		parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+	);
+}
+
+async function run(c: Context<ApiEnv>, route: Route) {
+	const sent = await readInput(c, callerSchema(route));
 	const key = c.get("key");
-	const input = { ...parsed.data, ...route.fixed, ...c.req.param() };
+	const input = { ...sent, ...route.fixed, ...c.req.param() };
 	const scopes = key.can_write ? ["read", "write"] : ["read"];
 	const { structuredContent } = await asApiUser(key.user_id, () =>
 		tool(route.tool).handler(input, { http: { authInfo: { scopes } } }),
@@ -96,6 +116,21 @@ async function run(c: Context<ApiEnv>, route: Route) {
 for (const route of ROUTES) {
 	api.on(route.method.toUpperCase(), route.path, (c) => run(c, route));
 }
+
+// Webhooks have no tool: text from the other person reaches the assistant, and
+// must never be able to send the user's events somewhere.
+api.get("/webhooks", async (c) =>
+	c.json({ webhooks: await listWebhooks(c.env.DB, c.get("key").user_id) }),
+);
+api.post("/webhooks", async (c) => {
+	const input = await readInput(c, webhookInput);
+	const webhook = await createWebhook(c.env.DB, c.env.LINK_KEY, c.get("key").user_id, input);
+	return c.json({ webhook }, 201);
+});
+api.delete("/webhooks/:webhookId", async (c) => {
+	await deleteWebhook(c.env.DB, c.get("key").user_id, c.req.param("webhookId"));
+	return c.json({ deleted: true });
+});
 
 // Not export_data: that tool packs the data in text, and leaves it out when it's long.
 api.get("/export", (c) =>

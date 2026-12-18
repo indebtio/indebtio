@@ -3,6 +3,7 @@
  * OpenAPI document; test/api.test.ts checks real answers against them.
  */
 import { z } from "zod";
+import { WEBHOOK_EVENTS } from "../core/webhooks.ts";
 
 const when = z.string().describe("ISO 8601 date and time, UTC");
 const day = z.string().describe("YYYY-MM-DD");
@@ -169,7 +170,31 @@ export const briefing = z.object({
 	openDebts: z.number(),
 });
 
+const webhook = z.object({
+	id: z.string(),
+	url: z.string(),
+	events: z.array(z.enum(WEBHOOK_EVENTS)),
+});
+
+export const webhookInput = z.strictObject({
+	url: z.string().max(2000).describe("Where to send events; https only"),
+	events: z.array(z.enum(WEBHOOK_EVENTS)).min(1).optional().describe("Leave it out for all events"),
+});
+
 export const results = {
+	webhookCreated: z.object({
+		webhook: webhook.extend({ secret: z.string().describe("For checking signatures. Shown once") }),
+	}),
+	webhooks: z.object({
+		webhooks: z.array(
+			webhook.extend({
+				createdAt: when,
+				failedDeliveries: z.number().describe("Given up on in the last week"),
+				lastResult: z.string().nullable(),
+			}),
+		),
+	}),
+	webhookDeleted: z.object({ deleted: z.boolean() }),
 	account,
 	briefing,
 	debtDetail,
