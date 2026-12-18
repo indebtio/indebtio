@@ -134,8 +134,8 @@ function notFoundPage(c: Ctx) {
 		<Layout title="Page not found">
 			<h1>This page doesn't exist</h1>
 			<p class="lede">
-				The link may be mistyped, or it may have been replaced with a new one. Ask the person who
-				sent it for the current link.
+				The link may be mistyped, the note may have been deleted, or there may be a new link. Ask
+				the person who sent it.
 			</p>
 		</Layout>,
 		404,

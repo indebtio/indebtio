@@ -10,6 +10,7 @@ import { eventView, type EventRow } from "./events.ts";
 import { formatMoney, toDecimal } from "./money.ts";
 import { paymentView, type PaymentRow } from "./payments.ts";
 import { dueNudges } from "./reminders.ts";
+import { listDeletingSoon } from "./retention.ts";
 import type { Links } from "./access.ts";
 
 /** Debtor actions worth reporting, and the outcome of an abuse review. Their messages are listed in full under newMessages. */
@@ -28,7 +29,7 @@ export async function getBriefing(db: D1Database, user: User, links: Links) {
 	const day = today(user.timezone);
 	const soon = addInterval(day, "day", 7);
 
-	const [debts, news, messages, pending, proposed, remindersDue] = await Promise.all([
+	const [debts, news, messages, pending, proposed, remindersDue, deletingSoon] = await Promise.all([
 		listDebts(db, user.id, { status: "open" }),
 		db
 			.prepare(
@@ -75,6 +76,7 @@ export async function getBriefing(db: D1Database, user: User, links: Links) {
 				currency: string;
 			}>(),
 		dueNudges(db, links, user.id),
+		listDeletingSoon(db, user.id),
 	]);
 
 	// Totals per currency for open debts, both ways.
@@ -132,6 +134,8 @@ export async function getBriefing(db: D1Database, user: User, links: Links) {
 			owedByMe: toDecimal(t.owedByMe, currency),
 			net: toDecimal(t.owedToMe - t.owedByMe, currency),
 		})),
+		/** Closed debts that will be deleted automatically (the user's retention setting). */
+		deletingSoon,
 		openDebts: debts.length,
 	};
 

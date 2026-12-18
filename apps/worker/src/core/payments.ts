@@ -379,7 +379,7 @@ function reopenIfOwed(db: D1Database, debtId: string): D1PreparedStatement[] {
 			.bind(debtId),
 		db
 			.prepare(
-				`UPDATE debts SET close_reason = NULL, closed_at = NULL,
+				`UPDATE debts SET close_reason = NULL, closed_at = NULL, deletion_warned_at = NULL,
 				   status = CASE (SELECT type FROM debt_events WHERE debt_id = debts.id
 				     AND type IN ('disputed', 'dispute_resolved') ORDER BY id DESC LIMIT 1)
 				     WHEN 'disputed' THEN 'disputed' ELSE 'open' END,

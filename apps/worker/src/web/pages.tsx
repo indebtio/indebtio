@@ -410,6 +410,37 @@ export function AccountPage(props: {
 					Turn off notifications on this device
 				</button>
 			</section>
+			<section class="section" aria-labelledby="data-title">
+				<h2 id="data-title">Your data</h2>
+				<p>
+					Closed debts are deleted after {props.user.retention_months} months. Ask your assistant to
+					change that to 3, 12 or 36 months.
+				</p>
+				<div class="actions split">
+					<a class="button secondary" href="/account/export.json" download>
+						Download everything
+					</a>
+					<a class="button secondary" href="/account/export.csv" download>
+						Download a spreadsheet
+					</a>
+				</div>
+				<details>
+					<summary>Delete your account</summary>
+					<form class="stack" method="post" action="/account/delete">
+						<p class="hint">
+							This deletes your account and every debt in it at once, and the debt pages you shared
+							stop working. It can't be undone, so download a copy first if you want one.
+						</p>
+						<label class="check">
+							<input type="checkbox" name="confirm" value="yes" required />
+							<span>Delete my account and all my debts</span>
+						</label>
+						<button type="submit" class="secondary wide">
+							Delete my account
+						</button>
+					</form>
+				</details>
+			</section>
 			<form class="section" method="post" action="/auth/logout">
 				<button type="submit" class="secondary wide">
 					Sign out
@@ -485,6 +516,19 @@ function scopeLabel(scope: string): string {
 		default:
 			return scope;
 	}
+}
+
+export function AccountDeletedPage() {
+	return (
+		<Layout title="Account deleted">
+			<h1>Your account is deleted</h1>
+			<p class="lede">Your debts and the pages you shared are gone too.</p>
+			<p>
+				You can remove Indebtio from your assistant's settings. Your browser or password manager may
+				still list the passkey; you can delete it there.
+			</p>
+		</Layout>
+	);
 }
 
 export function ErrorPage(props: { message: string }) {

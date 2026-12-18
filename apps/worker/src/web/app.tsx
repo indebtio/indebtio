@@ -36,6 +36,7 @@ import {
 	useRecoveryCode,
 } from "../db/users.ts";
 import {
+	AccountDeletedPage,
 	AccountPage,
 	ConsentPage,
 	type ConnectingClient,
@@ -48,6 +49,7 @@ import {
 } from "./pages.tsx";
 import { balanceMinor } from "../core/debts.ts";
 import { DomainError } from "../core/errors.ts";
+import { exportCsv, exportJson } from "../core/export.ts";
 import { formatMoney } from "../core/money.ts";
 import {
 	countSubscriptions,
@@ -56,6 +58,7 @@ import {
 	vapidPublicKey,
 } from "../core/push.ts";
 import { getNudge, markNudgeSent } from "../core/reminders.ts";
+import { deleteAccount } from "../core/retention.ts";
 import { admin } from "./admin.tsx";
 import { debtor } from "./debtor.tsx";
 
@@ -253,6 +256,38 @@ app.post("/account/recovery-codes", async (c) => {
 	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
 	return c.html(<RecoveryCodes codes={codes} next="/account" heading="Your new recovery codes" />);
 });
+
+app.get("/account/:file{export\\.(json|csv)}", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account");
+	const csv = c.req.param("file").endsWith("csv");
+	const body = csv
+		? await exportCsv(c.env.DB, user)
+		: JSON.stringify(await exportJson(c.env.DB, user), null, 2);
+	return c.body(body, 200, {
+		"Content-Type": csv ? "text/csv; charset=utf-8" : "application/json; charset=utf-8",
+		"Content-Disposition": `attachment; filename="indebtio.${csv ? "csv" : "json"}"`,
+		"Cache-Control": "private, no-store",
+	});
+});
+
+// Only here and not as an MCP tool: the other person's messages reach the
+// assistant, and no text from them should ever be able to delete an account.
+app.post("/account/delete", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	if (field(await c.req.formData(), "confirm") !== "yes") return c.redirect("/account", 303);
+	await deleteAccount(c.env.DB, user.id);
+	endSession(c);
+	// The tokens already stopped working with the account; this clears them away.
+	c.executionCtx.waitUntil(revokeAllGrants(c.env.OAUTH_PROVIDER, user.id));
+	return c.html(<AccountDeletedPage />);
+});
+
+async function revokeAllGrants(oauth: OAuthHelpers, userId: string): Promise<void> {
+	const { items } = await oauth.listUserGrants(userId, { limit: 20 });
+	for (const grant of items) await oauth.revokeGrant(grant.id, userId);
+}
 
 app.post("/auth/logout", (c) => {
 	endSession(c);

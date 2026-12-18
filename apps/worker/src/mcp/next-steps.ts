@@ -199,6 +199,11 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 			`The user owes: ${[...overdueByMe, ...dueByMe].map((d) => `${d.counterpartyName} ${d.balance} (due ${d.dueOn})`).join("; ")}. Mention it gently.`,
 		);
 	}
+	if (briefing.deletingSoon.length) {
+		steps.push(
+			`Closed debts that will be deleted automatically: ${briefing.deletingSoon.map((d) => `${d.counterpartyName} (on ${d.deletesOn})`).join("; ")}. Mention it once, and offer a copy (export_data) or to keep closed debts longer (update_account, retentionMonths).`,
+		);
+	}
 	if (!steps.length) {
 		steps.push(
 			briefing.openDebts

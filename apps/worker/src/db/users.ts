@@ -25,7 +25,7 @@ export interface PasskeyCredential {
 }
 
 export type ProfileUpdate = Partial<
-	Pick<User, "display_name" | "home_currency" | "country" | "timezone" | "retention_months">
+	Pick<User, "display_name" | "home_currency" | "country" | "timezone">
 >;
 
 export async function getUser(db: D1Database, id: string): Promise<User | null> {

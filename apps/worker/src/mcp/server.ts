@@ -3,6 +3,8 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getUser, updateUser, type User } from "../db/users.ts";
 import { countSubscriptions } from "../core/push.ts";
+import { setRetention } from "../core/retention.ts";
+import { registerDataTools } from "./data-tools.ts";
 import { registerDebtTools } from "./debt-tools.ts";
 import { registerReminderTools } from "./reminder-tools.ts";
 import { LANGUAGE, requireWrite, result, userId, type ToolContext } from "./context.ts";
@@ -22,6 +24,8 @@ Finding debts. Tools that act on a debt take its debtId or, instead, person: the
 Repeats. When you record a debt or a payment, pass a requestId you make up (any unique string) and reuse it if you retry the same call, so nothing is recorded twice. If a tool says something looks like a repeat, check with the user before calling again with confirmDuplicate: true.
 
 Reminders. Indebtio never contacts the other person. schedule_reminder stores a message the user approved; when it comes due, the user gets a push notification and the message waits in get_briefing, ready to send from their own chat app. Mark it sent with mark_reminder_sent once they have.
+
+Deleting. delete_debt removes one debt for good. The whole account is deleted by the user on indebt.io/account, where they can also download everything; you can't do it for them.
 
 Next steps. Many results include nextSteps: what to do or offer next, most important first. Follow them unless the user wants something else.
 
@@ -112,12 +116,12 @@ export function createServer(): McpServer {
 		},
 		async (input, context: ToolContext) => {
 			requireWrite(context);
+			if (input.retentionMonths) await setRetention(env.DB, userId(), input.retentionMonths);
 			const user = await updateUser(env.DB, userId(), {
 				display_name: input.displayName,
 				home_currency: input.homeCurrency,
 				country: input.country,
 				timezone: input.timezone,
-				retention_months: input.retentionMonths,
 			});
 			if (!user) throw new Error("Account not found");
 			return result(accountView(user), user);
@@ -126,5 +130,6 @@ export function createServer(): McpServer {
 
 	registerDebtTools(server);
 	registerReminderTools(server);
+	registerDataTools(server);
 	return server;
 }
