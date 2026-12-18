@@ -1,0 +1,33 @@
+/**
+ * Runs a change as one transaction. The rules in migrations/0004_money_rules.sql
+ * refuse it if another request changed the debt since the app checked it; the
+ * person then gets a plain message instead of a database error.
+ */
+import { DomainError } from "./errors.ts";
+
+const REFUSALS: [code: string, message: string][] = [
+	["money_rule:debt_closed", "This debt was just closed, so nothing was changed."],
+	[
+		"money_rule:overpaid",
+		"That's more than what's left to pay: the balance just changed. Look at the debt again.",
+	],
+	["money_rule:payment_decided", "This payment was already confirmed or rejected."],
+	[
+		"money_rule:below_paid",
+		"The total can't be less than what's already been paid, and a payment was just recorded. Look at the debt again.",
+	],
+	// updateDebt sets a corrected total to NULL if the total isn't the one it read.
+	[
+		"NOT NULL constraint failed: debts.amount_minor",
+		"The total just changed, so the correction wasn't made. Look at the debt again.",
+	],
+];
+
+export async function commit(db: D1Database, statements: D1PreparedStatement[]): Promise<void> {
+	try {
+		await db.batch(statements);
+	} catch (error) {
+		const refusal = REFUSALS.find(([code]) => String(error).includes(code));
+		throw refusal ? new DomainError(refusal[1]) : error;
+	}
+}

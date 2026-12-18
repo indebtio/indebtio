@@ -155,7 +155,7 @@ export function registerDebtTools(server: McpServer): void {
 		"update_debt",
 		{
 			title: "Update a debt",
-			description: `Changes a debt's name, note or due date. More money lent on the same debt goes in addAmount (it's shown as a dated addition). A mistake in the total goes in correctTotal with a reason, which the other person sees. Every change is kept in the timeline. Notes and reasons appear on the debt page: ${LANGUAGE.drafting}`,
+			description: `Changes a debt's name, note or due date. More money lent on the same debt goes in addAmount (it's shown as a dated addition), with a requestId. A mistake in the total goes in correctTotal with a reason, which the other person sees. Every change is kept in the timeline. Notes and reasons appear on the debt page: ${LANGUAGE.drafting}`,
 			inputSchema: z.object({
 				...debtRef,
 				rename: z.string().min(1).max(60).optional().describe("A new name for the other person"),
@@ -177,6 +177,7 @@ export function registerDebtTools(server: McpServer): void {
 						reason: z.string().min(1).max(280),
 					})
 					.optional(),
+				requestId,
 			}),
 			annotations: { readOnlyHint: false },
 		},

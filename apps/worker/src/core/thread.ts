@@ -3,6 +3,7 @@
  * acknowledgment, disputes, payment plans, messages and abuse reports, and the
  * creditor's replies. Indebtio records both sides and never decides who is right.
  */
+import { commit } from "./commit.ts";
 import { randomId } from "../crypto.ts";
 import { addInterval, isoDate, today } from "./dates.ts";
 import {
@@ -107,7 +108,7 @@ export async function dispute(
 	if (amountMinor && amountMinor > balanceMinor(debt)) {
 		throw new DomainError("The disputed amount is more than the balance.");
 	}
-	await db.batch([
+	await commit(db, [
 		db
 			.prepare(
 				"UPDATE debts SET status = 'disputed', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
@@ -269,7 +270,7 @@ export async function replyToDebtor(
 	}
 	if (!statements.length)
 		throw new DomainError("Nothing to send: add a message, a plan answer or resolveDispute.");
-	await db.batch(statements);
+	await commit(db, statements);
 	return getDebt(db, userId, debt.id);
 }
 

@@ -39,10 +39,14 @@ export function event(
 	type: EventType,
 	actor: Actor,
 	payload: Record<string, unknown>,
+	/** The assistant's requestId, when the event itself is what a retry must not repeat. */
+	requestId?: string,
 ): D1PreparedStatement {
 	return db
-		.prepare("INSERT INTO debt_events (debt_id, type, actor, payload) VALUES (?, ?, ?, ?)")
-		.bind(debtId, type, actor, JSON.stringify(payload));
+		.prepare(
+			"INSERT INTO debt_events (debt_id, type, actor, payload, request_id) VALUES (?, ?, ?, ?, ?)",
+		)
+		.bind(debtId, type, actor, JSON.stringify(payload), requestId ?? null);
 }
 
 /** An event as tools return it: amounts stored as minor units (`amountMinor`) become decimals (`amount`). */

@@ -5,13 +5,14 @@
  */
 import { randomId } from "../crypto.ts";
 import type { User } from "../db/users.ts";
+import { commit } from "./commit.ts";
 import { addInterval, isoDate, today } from "./dates.ts";
 import {
 	balanceMinor,
-	closeStatement,
 	getDebt,
 	OPEN_STATUSES,
 	REPEAT_WINDOW,
+	requestIdReused,
 	type DebtWithBalance,
 } from "./debts.ts";
 import { DomainError, notFound } from "./errors.ts";
@@ -88,20 +89,30 @@ function parsePayment(debt: DebtWithBalance, input: PaymentInput, timeZone?: str
 	return { amountMinor, currency, paidOn, note };
 }
 
-/** Statements that settle the debt if `paidMinor` covers it. */
-function settleIfPaid(
-	db: D1Database,
-	debt: DebtWithBalance,
-	paidMinor: number,
-	actor: Actor,
-): D1PreparedStatement[] {
-	if (debt.paid_minor + paidMinor < debt.amount_minor) return [];
+/**
+ * Statements that settle the debt if it's now paid in full. They run after the
+ * payment is saved and read the stored amounts, so payments that arrive at the
+ * same moment settle it together.
+ */
+function settleIfPaid(db: D1Database, debtId: string, actor: Actor): D1PreparedStatement[] {
+	const paidInFull = `id = ? AND status IN ('open', 'disputed') AND amount_minor <=
+		(SELECT SUM(converted_minor) FROM payments WHERE debt_id = debts.id AND status = 'confirmed')`;
 	return [
-		closeStatement(db, debt.id, "settled", "Paid in full"),
-		event(db, debt.id, "closed", actor === "debtor" ? "system" : actor, {
-			outcome: "settled",
-			reason: "Paid in full",
-		}),
+		// The event first: once the debt is closed, the condition no longer holds.
+		db
+			.prepare(
+				`INSERT INTO debt_events (debt_id, type, actor, payload)
+				 SELECT id, 'closed', ?, ? FROM debts WHERE ${paidInFull}`,
+			)
+			.bind(actor, JSON.stringify({ outcome: "settled", reason: "Paid in full" }), debtId),
+		db
+			.prepare(
+				`UPDATE debts SET status = 'settled', close_reason = 'Paid in full',
+				   closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+				   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+				 WHERE ${paidInFull}`,
+			)
+			.bind(debtId),
 	];
 }
 
@@ -113,17 +124,29 @@ export async function recordPayment(
 	input: PaymentInput,
 ) {
 	const debt = await getDebt(db, user.id, debtId);
-	if (input.requestId) {
-		const earlier = await db
+	/** The payment an earlier call with this requestId recorded. */
+	const findEarlier = async () => {
+		if (!input.requestId) return null;
+		const payment = await db
 			.prepare("SELECT * FROM payments WHERE debt_id = ? AND request_id = ?")
 			.bind(debt.id, input.requestId)
 			.first<PaymentRow>();
-		if (earlier) return { payment: earlier, debt, repeated: true };
-	}
+		if (!payment) return null;
+		const currency = (input.currency ?? debt.currency).toUpperCase();
+		if (
+			payment.currency !== currency ||
+			payment.amount_minor !== toMinor(input.amount, debt.currency)
+		) {
+			throw requestIdReused(`a payment of ${formatMoney(payment.amount_minor, payment.currency)}`);
+		}
+		return { payment, debt: await getDebt(db, user.id, debt.id), repeated: true };
+	};
+	const earlier = await findEarlier();
+	if (earlier) return earlier;
 	const payment = parsePayment(debt, input, user.timezone);
 	if (!input.confirmDuplicate) await checkRepeat(db, debt, payment.amountMinor);
 	const id = randomId();
-	await db.batch([
+	const statements = [
 		db
 			.prepare(
 				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
@@ -145,8 +168,16 @@ export async function recordPayment(
 			amountMinor: payment.amountMinor,
 			paidOn: payment.paidOn,
 		}),
-		...settleIfPaid(db, debt, payment.amountMinor, "creditor"),
-	]);
+		...settleIfPaid(db, debt.id, "creditor"),
+	];
+	try {
+		await commit(db, statements);
+	} catch (error) {
+		// The same call may have been recorded by another request a moment ago.
+		const earlier = await findEarlier();
+		if (earlier) return earlier;
+		throw error;
+	}
 	return {
 		payment: await getPayment(db, id),
 		debt: await getDebt(db, user.id, debt.id),
@@ -188,7 +219,7 @@ export async function reportPayment(db: D1Database, debt: DebtWithBalance, input
 	if (debt.direction !== "owed_to_me") throw notFound();
 	const payment = parsePayment(debt, input);
 	const id = randomId();
-	await db.batch([
+	await commit(db, [
 		db
 			.prepare(
 				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
@@ -259,9 +290,9 @@ export async function respondToPayment(
 				`That's more than what's left to pay (${formatMoney(balanceMinor(debt), debt.currency)}). Reject it, or correct the debt's total first.`,
 			);
 		}
-		statements.push(...settleIfPaid(db, debt, payment.converted_minor, "creditor"));
+		statements.push(...settleIfPaid(db, debt.id, "creditor"));
 	}
-	await db.batch(statements);
+	await commit(db, statements);
 	return { payment: await getPayment(db, payment.id), debt: await getDebt(db, userId, debt.id) };
 }
 
