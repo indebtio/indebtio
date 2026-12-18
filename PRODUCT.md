@@ -24,7 +24,7 @@ Indebtio records money owed in both directions, schedules kind reminders, and gi
 
 ## Operating Context
 
-- **Creditors** work inside their assistant: Claude, Claude Code, ChatGPT, Cursor or any MCP client, connected to `https://indebt.io/mcp`. The only creditor web pages are sign-in (passkeys, recovery codes; Google later), the OAuth consent page and account security.
+- **Creditors** work inside their assistant: Claude, Claude Code, ChatGPT, Cursor or any MCP client, connected to `https://indebt.io/mcp`. The only creditor web pages are sign-in (passkeys, recovery codes, Google), the OAuth consent page and account security.
 - **Reminders** are sent by the creditor themselves: Indebtio prompts them with web push and hands over a drafted message plus the debt link to paste into WhatsApp, iMessage or similar.
 - **Debtors** open `indebt.io/d/<token>` on their phone, usually from a chat app, and need a 6-digit code to act.
 - **Domains:** indebtio.com is the landing page and docs; indebt.io is the app.

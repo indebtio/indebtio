@@ -71,5 +71,5 @@ export async function googleIdentity(
 	if (!issuerOk || claims.aud !== env.GOOGLE_CLIENT_ID || claims.exp < Date.now() / 1000) {
 		throw new Error("Google ID token failed validation");
 	}
-	return { sub: claims.sub, name: claims.given_name ?? claims.name ?? "Indebtio user" };
+	return { sub: claims.sub, name: (claims.given_name ?? claims.name ?? "").slice(0, 60) };
 }
