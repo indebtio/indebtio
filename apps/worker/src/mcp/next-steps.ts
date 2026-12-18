@@ -168,7 +168,7 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 	}
 	for (const p of briefing.paymentsToConfirm) {
 		steps.push(
-			`${p.counterpartyName} reported paying ${p.amount.amount} ${p.amount.currency} on ${p.paidOn}. Ask the user whether they received it, then call respond_to_payment with paymentId ${p.id}.`,
+			`${p.counterpartyName} reported paying ${p.amount.amount} ${p.amount.currency}${p.countsAs ? ` (counts as ${p.countsAs.amount} ${p.countsAs.currency})` : ""} on ${p.paidOn}. Ask the user whether they received it, then call respond_to_payment with paymentId ${p.id}.`,
 		);
 	}
 	for (const p of briefing.plansToAnswer) {
@@ -197,6 +197,13 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 	if (overdueByMe.length || dueByMe.length) {
 		steps.push(
 			`The user owes: ${[...overdueByMe, ...dueByMe].map((d) => `${d.counterpartyName} ${d.balance} (due ${d.dueOn})`).join("; ")}. Mention it gently.`,
+		);
+	}
+	for (const d of briefing.limitationWarnings) {
+		steps.push(
+			d.daysLeft >= 0
+				? `The debt with ${d.counterpartyName} (${d.balance}) may be too old to claim after about ${d.estimatedDate} (${d.basis} ${d.disclaimer}) Tell the user, always saying it's an estimate and not legal advice. If they want to keep it open, suggest a friendly message asking ${d.counterpartyName} to confirm the amount on the debt page ("That's right"), without mentioning deadlines. For anything more, they should ask a lawyer.`
+				: `The debt with ${d.counterpartyName} (${d.balance}) may already be too old to claim, since about ${d.estimatedDate} (${d.basis} ${d.disclaimer}) If you haven't already, tell the user calmly, saying it's an estimate and not legal advice. They can still ask to be paid back, or close it.`,
 		);
 	}
 	if (briefing.deletingSoon.length) {

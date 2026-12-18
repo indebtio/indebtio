@@ -7,7 +7,9 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getBriefing } from "../core/briefing.ts";
+import { homeConverter } from "../core/home.ts";
 import {
+	balanceMinor,
 	closeDebt,
 	createDebt,
 	debtView,
@@ -125,7 +127,7 @@ export function registerDebtTools(server: McpServer): void {
 		{
 			title: "List debts",
 			description:
-				"Lists the user's debts with what's been paid and the balance. Defaults to open debts in both directions. Filter by status, direction, the other person's name or currency.",
+				"Lists the user's debts with what's been paid and the balance (homeBalance is an estimate in the user's home currency, when it differs). Defaults to open debts in both directions. Filter by status, direction, the other person's name or currency.",
 			inputSchema: z.object({
 				status: z.enum(["open", "closed", "all"]).optional(),
 				direction: direction.optional(),
@@ -137,7 +139,17 @@ export function registerDebtTools(server: McpServer): void {
 		async (input) => {
 			const user = await currentUser();
 			const debts = await listDebts(db(), user.id, input);
-			return result({ debts: debts.map((d) => debtView(d, user.timezone)) }, user);
+			const home = await homeConverter(db(), user, debts);
+			return result(
+				{
+					debts: debts.map((d) => ({
+						...debtView(d, user.timezone),
+						homeBalance: home.view(balanceMinor(d), d.currency),
+					})),
+					homeRatesFrom: home.ratesFrom,
+				},
+				user,
+			);
 		},
 	);
 
@@ -145,7 +157,7 @@ export function registerDebtTools(server: McpServer): void {
 		"get_debt",
 		{
 			title: "Get a debt",
-			description: `One debt with its payments, payment plan (and each installment's status), the message thread with the other person, the full timeline, and nextSteps for anything waiting on the user. Finds closed debts too. ${LANGUAGE.relaying}`,
+			description: `One debt with its payments, payment plan (and each installment's status), the message thread with the other person, the full timeline, and nextSteps for anything waiting on the user. For money owed to the user, limitation estimates when it may become too old to claim, where the country is supported; only bring it up when warn is true. Finds closed debts too. ${LANGUAGE.relaying}`,
 			inputSchema: z.object(debtRef),
 			annotations: { readOnlyHint: true },
 		},
@@ -252,11 +264,16 @@ export function registerDebtTools(server: McpServer): void {
 		{
 			title: "Record a payment",
 			description:
-				"Records a payment the user reports, in either direction (they were paid, or they paid). It counts at once. For now the payment must be in the debt's currency. When the balance reaches zero, the debt is marked settled. If the other person already reported this payment on the debt page, confirm it with respond_to_payment instead. A payment recorded by mistake can be taken back with undo_payment.",
+				"Records a payment the user reports, in either direction (they were paid, or they paid). It counts at once. It can be in another currency: it then counts at the European Central Bank's rate for the day it was paid (the result's countsAs), unless the user says what they agreed it counts for. When the balance reaches zero, the debt is marked settled. If the other person already reported this payment on the debt page, confirm it with respond_to_payment instead. A payment recorded by mistake can be taken back with undo_payment.",
 			inputSchema: z.object({
 				...debtRef,
 				amount,
 				currency: currency.optional().describe("Defaults to the debt's currency"),
+				countsAs: amount
+					.optional()
+					.describe(
+						"Only for a payment in another currency: what it counts for in the debt's currency, if the user says they agreed on an amount. Otherwise leave it out.",
+					),
 				paidOn: date("When it was paid").optional(),
 				note: z.string().max(280).optional().describe("e.g. bank transfer, cash"),
 				requestId,
@@ -271,7 +288,7 @@ export function registerDebtTools(server: McpServer): void {
 			const { payment, debt, repeated } = await recordPayment(db(), user, found.id, input);
 			return result(
 				{
-					payment: paymentView(payment),
+					payment: paymentView(payment, debt.currency),
 					debt: debtView(debt, user.timezone),
 					nextSteps: next.afterPayment(debt, repeated),
 				},
@@ -312,7 +329,7 @@ export function registerDebtTools(server: McpServer): void {
 			const { payment, debt } = await respondToPayment(db(), user.id, id, decision, reason);
 			return result(
 				{
-					payment: paymentView(payment),
+					payment: paymentView(payment, debt.currency),
 					debt: debtView(debt, user.timezone),
 					nextSteps: next.afterResponse(debt, payment),
 				},
@@ -352,7 +369,7 @@ export function registerDebtTools(server: McpServer): void {
 			const { payment, debt, reopened } = await undoPayment(db(), user.id, id, reason);
 			return result(
 				{
-					payment: paymentView(payment),
+					payment: paymentView(payment, debt.currency),
 					debt: debtView(debt, user.timezone),
 					nextSteps: next.afterUndo(debt, reopened),
 				},
@@ -365,7 +382,7 @@ export function registerDebtTools(server: McpServer): void {
 		"get_briefing",
 		{
 			title: "What's new",
-			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, totals per currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. Summarize it for the user in their language, most urgent first. ${LANGUAGE.relaying}`,
+			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, old debts that may soon be too old to claim, totals per currency and an estimate in the home currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. Summarize it for the user in their language, most urgent first. ${LANGUAGE.relaying}`,
 			inputSchema: z.object({}),
 			annotations: { readOnlyHint: true },
 		},
