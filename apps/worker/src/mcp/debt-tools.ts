@@ -18,7 +18,13 @@ import {
 import { debtDetail } from "../core/detail.ts";
 import { DomainError } from "../core/errors.ts";
 import { describeDebt, findDebt, type DebtRef } from "../core/lookup.ts";
-import { listPayments, paymentView, recordPayment, respondToPayment } from "../core/payments.ts";
+import {
+	listPayments,
+	paymentView,
+	recordPayment,
+	respondToPayment,
+	undoPayment,
+} from "../core/payments.ts";
 import { replyToDebtor } from "../core/thread.ts";
 import { currentUser, LANGUAGE, links, requireWrite, result, type ToolContext } from "./context.ts";
 import * as next from "./next-steps.ts";
@@ -246,7 +252,7 @@ export function registerDebtTools(server: McpServer): void {
 		{
 			title: "Record a payment",
 			description:
-				"Records a payment the user reports, in either direction (they were paid, or they paid). It counts at once. For now the payment must be in the debt's currency. When the balance reaches zero, the debt is marked settled. If the other person already reported this payment on the debt page, confirm it with respond_to_payment instead.",
+				"Records a payment the user reports, in either direction (they were paid, or they paid). It counts at once. For now the payment must be in the debt's currency. When the balance reaches zero, the debt is marked settled. If the other person already reported this payment on the debt page, confirm it with respond_to_payment instead. A payment recorded by mistake can be taken back with undo_payment.",
 			inputSchema: z.object({
 				...debtRef,
 				amount,
@@ -309,6 +315,46 @@ export function registerDebtTools(server: McpServer): void {
 					payment: paymentView(payment),
 					debt: debtView(debt, user.timezone),
 					nextSteps: next.afterResponse(debt, payment),
+				},
+				user,
+			);
+		},
+	);
+
+	server.registerTool(
+		"undo_payment",
+		{
+			title: "Undo a payment",
+			description: `Takes back a payment that was recorded or confirmed by mistake: it stops counting, and a debt it had settled opens again. Give its paymentId, or person if that debt has just one payment that counts. To fix a wrong amount or date, undo it and record the right one. Ask the user before undoing. It stays in the timeline, and the reason is shown to the other person: ${LANGUAGE.drafting}`,
+			inputSchema: z.object({
+				paymentId: z.string().min(1).optional(),
+				...debtRef,
+				reason: z.string().min(1).max(280).describe("Why, in neutral words, e.g. Entered twice"),
+			}),
+			annotations: { readOnlyHint: false, destructiveHint: true },
+		},
+		async ({ paymentId, reason, ...ref }, context: ToolContext) => {
+			requireWrite(context);
+			const user = await currentUser();
+			let id = paymentId;
+			if (!id) {
+				const debt = await find(user.id, ref, true);
+				const counted = (await listPayments(db(), debt.id)).filter((p) => p.status === "confirmed");
+				if (counted.length !== 1) {
+					throw new DomainError(
+						counted.length
+							? `This debt has ${counted.length} payments:\n${counted.map((p) => `- ${paymentView(p).amount.amount} ${p.currency}, paid ${p.paid_on}${p.note ? `, "${p.note}"` : ""} (paymentId ${p.id})`).join("\n")}\nAsk the user which one, then call again with its paymentId.`
+							: `This debt has no payment to undo.\n${describeDebt(debt)}\nIf the user means another debt, it may be closed: look with list_debts (status: all).`,
+					);
+				}
+				id = counted[0]!.id;
+			}
+			const { payment, debt, reopened } = await undoPayment(db(), user.id, id, reason);
+			return result(
+				{
+					payment: paymentView(payment),
+					debt: debtView(debt, user.timezone),
+					nextSteps: next.afterUndo(debt, reopened),
 				},
 				user,
 			);

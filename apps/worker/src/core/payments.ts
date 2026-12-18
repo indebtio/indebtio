@@ -33,6 +33,8 @@ export interface PaymentRow {
 	request_id: string | null;
 	created_at: string;
 	decided_at: string | null;
+	/** Set when a confirmed payment was undone; its status is then "rejected", so it doesn't count. */
+	undone_at: string | null;
 }
 
 export function paymentView(payment: PaymentRow) {
@@ -42,9 +44,10 @@ export function paymentView(payment: PaymentRow) {
 		amount: moneyView(payment.amount_minor, payment.currency),
 		paidOn: payment.paid_on,
 		note: payment.note,
-		status: payment.status,
+		status: payment.undone_at ? ("undone" as const) : payment.status,
 		reportedAt: payment.created_at,
 		decidedAt: payment.decided_at,
+		undoneAt: payment.undone_at,
 	};
 }
 
@@ -139,6 +142,11 @@ export async function recordPayment(
 		) {
 			throw requestIdReused(`a payment of ${formatMoney(payment.amount_minor, payment.currency)}`);
 		}
+		if (payment.undone_at) {
+			throw new DomainError(
+				"The payment this requestId recorded was undone, so nothing was recorded. To record it again, use a new requestId.",
+			);
+		}
 		return { payment, debt: await getDebt(db, user.id, debt.id), repeated: true };
 	};
 	const earlier = await findEarlier();
@@ -193,7 +201,7 @@ export async function recordPayment(
 async function checkRepeat(db: D1Database, debt: DebtWithBalance, amountMinor: number) {
 	const { results } = await db
 		.prepare(
-			`SELECT * FROM payments WHERE debt_id = ? AND amount_minor = ?
+			`SELECT * FROM payments WHERE debt_id = ? AND amount_minor = ? AND undone_at IS NULL
 			   AND (status = 'pending' OR (reported_by = 'creditor' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)))
 			 ORDER BY created_at DESC`,
 		)
@@ -260,7 +268,7 @@ export async function respondToPayment(
 		.first<PaymentRow>();
 	if (!payment) throw notFound("payment");
 	if (payment.status !== "pending")
-		throw new DomainError(`This payment is already ${payment.status}.`);
+		throw new DomainError(`This payment is already ${paymentView(payment).status}.`);
 	const debt = await getDebt(db, userId, payment.debt_id);
 	const note = reason?.trim().slice(0, 280) || null;
 	const statements = [
@@ -294,6 +302,92 @@ export async function respondToPayment(
 	}
 	await commit(db, statements);
 	return { payment: await getPayment(db, payment.id), debt: await getDebt(db, userId, debt.id) };
+}
+
+/**
+ * Takes back a payment that was recorded or confirmed by mistake. It stays in
+ * the timeline. If it had settled the debt, the debt opens again.
+ */
+export async function undoPayment(
+	db: D1Database,
+	userId: string,
+	paymentId: string,
+	reason: string,
+) {
+	const payment = await db
+		.prepare(
+			`SELECT p.* FROM payments p JOIN debts d ON d.id = p.debt_id WHERE p.id = ? AND d.user_id = ?`,
+		)
+		.bind(paymentId, userId)
+		.first<PaymentRow>();
+	if (!payment) throw notFound("payment");
+	if (payment.undone_at) throw new DomainError("This payment was already undone.");
+	if (payment.status === "pending") {
+		throw new DomainError(
+			"This payment isn't confirmed yet, so there's nothing to undo. Reject it with respond_to_payment instead.",
+		);
+	}
+	if (payment.status === "rejected") {
+		throw new DomainError("This payment was rejected, so it doesn't count and can't be undone.");
+	}
+	const note = reason.trim().slice(0, 280);
+	if (!note)
+		throw new DomainError("Undoing a payment needs a reason, which the other person sees.");
+	const debt = await getDebt(db, userId, payment.debt_id);
+	const paidInFull = debt.status === "settled" && balanceMinor(debt) <= 0;
+	if (!OPEN_STATUSES.includes(debt.status) && !paidInFull) {
+		throw new DomainError(
+			`This debt was closed as ${debt.status.replace("_", " ")}, so its payments can't be changed.`,
+		);
+	}
+	await commit(db, [
+		db
+			.prepare(
+				"UPDATE payments SET status = 'rejected', undone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+			)
+			.bind(payment.id),
+		event(db, debt.id, "payment_undone", "creditor", {
+			paymentId: payment.id,
+			amountMinor: payment.converted_minor,
+			paidOn: payment.paid_on,
+			reason: note,
+		}),
+		...reopenIfOwed(db, debt.id),
+	]);
+	const after = await getDebt(db, userId, debt.id);
+	return {
+		payment: await getPayment(db, payment.id),
+		debt: after,
+		reopened: paidInFull && OPEN_STATUSES.includes(after.status),
+	};
+}
+
+/**
+ * Statements that open a settled debt again if something is left to pay. Like
+ * settleIfPaid they read the stored amounts. A dispute that was still going on
+ * when the debt was settled carries on.
+ */
+function reopenIfOwed(db: D1Database, debtId: string): D1PreparedStatement[] {
+	const stillOwed = `id = ? AND status = 'settled' AND amount_minor > COALESCE(
+		(SELECT SUM(converted_minor) FROM payments WHERE debt_id = debts.id AND status = 'confirmed'), 0)`;
+	return [
+		db
+			.prepare(
+				`INSERT INTO debt_events (debt_id, type, actor)
+				 SELECT id, 'reopened', 'creditor' FROM debts WHERE ${stillOwed}`,
+			)
+			.bind(debtId),
+		db
+			.prepare(
+				`UPDATE debts SET close_reason = NULL, closed_at = NULL,
+				   status = CASE (SELECT type FROM debt_events WHERE debt_id = debts.id
+				     AND type IN ('disputed', 'dispute_resolved') ORDER BY id DESC LIMIT 1)
+				     WHEN 'disputed' THEN 'disputed' ELSE 'open' END,
+				   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+				 WHERE ${stillOwed}`,
+			)
+			.bind(debtId),
+	];
 }
 
 export async function getPayment(db: D1Database, id: string): Promise<PaymentRow> {

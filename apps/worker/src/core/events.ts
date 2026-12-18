@@ -13,6 +13,7 @@ export type EventType =
 	| "payment_reported"
 	| "payment_confirmed"
 	| "payment_rejected"
+	| "payment_undone"
 	| "acknowledged"
 	| "plan_proposed"
 	| "plan_accepted"
@@ -21,7 +22,8 @@ export type EventType =
 	| "dispute_resolved"
 	| "message"
 	| "abuse_report"
-	| "closed";
+	| "closed"
+	| "reopened";
 
 export interface EventRow {
 	id: number;

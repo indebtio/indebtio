@@ -726,6 +726,10 @@ function eventText(e: EventRow, money: (minor: number) => string, creditor: stri
 			return `You reported a payment of ${amount("amountMinor")}`;
 		case "payment_rejected":
 			return `Reported payment of ${amount("amountMinor")} not confirmed${why}`;
+		case "payment_undone":
+			return `Payment of ${amount("amountMinor")} taken back${why}`;
+		case "reopened":
+			return "Open again";
 		case "acknowledged":
 			return `${String(p.fullName)} confirmed owing ${amount("balanceMinor")}`;
 		case "plan_proposed":
