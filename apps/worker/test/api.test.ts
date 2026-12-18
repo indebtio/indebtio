@@ -128,8 +128,11 @@ it("refuses wrong keys, read-only keys, other people's debts and bad input", asy
 
 it("limits each key to 60 requests a minute", async () => {
 	const { key } = await account();
-	for (let n = 0; n < 60; n++) expect((await call(key, "GET", "/account")).status).toBe(200);
-	expect((await call(key, "GET", "/account")).status).toBe(429);
+	let allowed = 0;
+	// The count starts over on the minute, so a run that crosses one gets up to 60 more.
+	while (allowed <= 120 && (await call(key, "GET", "/account")).status === 200) allowed++;
+	expect(allowed).toBeGreaterThanOrEqual(60);
+	expect(allowed).toBeLessThanOrEqual(120);
 });
 
 it("describes itself with OpenAPI, without a key", async () => {
