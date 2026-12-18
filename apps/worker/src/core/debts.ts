@@ -344,7 +344,7 @@ export async function updateDebt(
 		const dueOn = input.dueOn ? isoDate(input.dueOn, "due date") : null;
 		if (dueOn && dueOn < debt.lent_on)
 			throw new DomainError("The due date is before the lent date.");
-		set.push("due_on = ?");
+		set.push("limitation_warned = NULL", "due_on = ?");
 		values.push((changes.dueOn = dueOn));
 	}
 	const total = debt.amount_minor + addedMinor;

@@ -1,7 +1,8 @@
 /**
  * Payments. The creditor's own reports count at once; the debtor's wait for
  * the creditor to confirm them. When the balance reaches zero the debt is
- * marked settled.
+ * marked settled. A payment in another currency counts at the European Central
+ * Bank's rate for the day it was made, or for what the two agreed on.
  */
 import { randomId } from "../crypto.ts";
 import type { User } from "../db/users.ts";
@@ -17,7 +18,8 @@ import {
 } from "./debts.ts";
 import { DomainError, notFound } from "./errors.ts";
 import { event, type Actor } from "./events.ts";
-import { formatMoney, moneyView, toMinor } from "./money.ts";
+import { formatMoney, isCurrency, moneyView, toMinor } from "./money.ts";
+import { convertPayment } from "./rates.ts";
 
 export interface PaymentRow {
 	id: string;
@@ -37,11 +39,15 @@ export interface PaymentRow {
 	undone_at: string | null;
 }
 
-export function paymentView(payment: PaymentRow) {
+/** `debtCurrency` adds what a payment in another currency counts for. */
+export function paymentView(payment: PaymentRow, debtCurrency?: string) {
+	const converted = debtCurrency && debtCurrency !== payment.currency;
 	return {
 		id: payment.id,
 		reportedBy: payment.reported_by,
 		amount: moneyView(payment.amount_minor, payment.currency),
+		countsAs: converted ? moneyView(payment.converted_minor, debtCurrency) : undefined,
+		exchangeRate: converted && payment.fx_rate ? payment.fx_rate : undefined,
 		paidOn: payment.paid_on,
 		note: payment.note,
 		status: payment.undone_at ? ("undone" as const) : payment.status,
@@ -54,6 +60,8 @@ export function paymentView(payment: PaymentRow) {
 export interface PaymentInput {
 	amount: string;
 	currency?: string;
+	/** What it counts for in the debt's currency, if they agreed on that instead of the ECB rate. */
+	countsAs?: string;
 	paidOn?: string;
 	note?: string;
 	/** Makes retries safe: a second call with the same id returns the first payment. */
@@ -63,24 +71,18 @@ export interface PaymentInput {
 }
 
 /** Checks a payment against the debt and returns it in minor units. */
-function parsePayment(debt: DebtWithBalance, input: PaymentInput, timeZone?: string | null) {
+async function parsePayment(
+	db: D1Database,
+	debt: DebtWithBalance,
+	input: PaymentInput,
+	timeZone?: string | null,
+) {
 	if (!OPEN_STATUSES.includes(debt.status)) {
 		throw new DomainError(`This debt is already ${debt.status.replace("_", " ")}.`);
 	}
 	const currency = (input.currency ?? debt.currency).toUpperCase();
-	if (currency !== debt.currency) {
-		// Conversion at the ECB rate arrives with the exchange-rate milestone.
-		throw new DomainError(
-			`This debt is in ${debt.currency}. Record the payment in ${debt.currency}; payments in other currencies aren't supported yet.`,
-		);
-	}
+	if (!isCurrency(currency)) throw new DomainError(`${currency} isn't an ISO 4217 currency code.`);
 	const amountMinor = toMinor(input.amount, currency);
-	const balance = balanceMinor(debt);
-	if (amountMinor > balance) {
-		throw new DomainError(
-			`That's more than what's left to pay (${formatMoney(balance, debt.currency)}).`,
-		);
-	}
 	const day = today(timeZone);
 	const paidOn = input.paidOn ? isoDate(input.paidOn, "payment date") : day;
 	if (paidOn < debt.lent_on) throw new DomainError("The payment date is before the debt began.");
@@ -88,8 +90,33 @@ function parsePayment(debt: DebtWithBalance, input: PaymentInput, timeZone?: str
 	if (paidOn > (timeZone ? day : addInterval(day, "day", 1))) {
 		throw new DomainError(`The payment date ${paidOn} is in the future; today is ${day}.`);
 	}
+	let convertedMinor = amountMinor;
+	let fxRate: number | null = null;
+	if (currency !== debt.currency) {
+		if (input.countsAs) convertedMinor = toMinor(input.countsAs, debt.currency);
+		else {
+			const payment = { minor: amountMinor, currency, paidOn };
+			const converted = await convertPayment(db, payment, debt.currency);
+			convertedMinor = converted.minor;
+			fxRate = converted.rate;
+		}
+	}
+	const balance = balanceMinor(debt);
+	if (convertedMinor > balance) {
+		throw new DomainError(
+			fxRate
+				? `${formatMoney(amountMinor, currency)} is ${formatMoney(convertedMinor, debt.currency)} at the rate for ${paidOn}, which is more than what's left to pay (${formatMoney(balance, debt.currency)}).`
+				: `That's more than what's left to pay (${formatMoney(balance, debt.currency)}).`,
+		);
+	}
 	const note = input.note?.trim().slice(0, 280) || null;
-	return { amountMinor, currency, paidOn, note };
+	/** For the timeline: what counts, and what was paid if that's another currency. */
+	const details = {
+		amountMinor: convertedMinor,
+		paid: currency === debt.currency ? undefined : formatMoney(amountMinor, currency),
+		paidOn,
+	};
+	return { amountMinor, currency, convertedMinor, fxRate, paidOn, note, details };
 }
 
 /**
@@ -136,10 +163,7 @@ export async function recordPayment(
 			.first<PaymentRow>();
 		if (!payment) return null;
 		const currency = (input.currency ?? debt.currency).toUpperCase();
-		if (
-			payment.currency !== currency ||
-			payment.amount_minor !== toMinor(input.amount, debt.currency)
-		) {
+		if (payment.currency !== currency || payment.amount_minor !== toMinor(input.amount, currency)) {
 			throw requestIdReused(`a payment of ${formatMoney(payment.amount_minor, payment.currency)}`);
 		}
 		if (payment.undone_at) {
@@ -151,30 +175,30 @@ export async function recordPayment(
 	};
 	const earlier = await findEarlier();
 	if (earlier) return earlier;
-	const payment = parsePayment(debt, input, user.timezone);
-	if (!input.confirmDuplicate) await checkRepeat(db, debt, payment.amountMinor);
+	const payment = await parsePayment(db, debt, input, user.timezone);
+	if (!input.confirmDuplicate) await checkRepeat(db, debt, payment);
 	const id = randomId();
 	const statements = [
 		db
 			.prepare(
 				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
-				   paid_on, note, status, request_id, decided_at)
-				 VALUES (?, ?, 'creditor', ?, ?, ?, ?, ?, 'confirmed', ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+				   fx_rate, paid_on, note, status, request_id, decided_at)
+				 VALUES (?, ?, 'creditor', ?, ?, ?, ?, ?, ?, 'confirmed', ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
 			)
 			.bind(
 				id,
 				debt.id,
 				payment.amountMinor,
 				payment.currency,
-				payment.amountMinor,
+				payment.convertedMinor,
+				payment.fxRate,
 				payment.paidOn,
 				payment.note,
 				input.requestId ?? null,
 			),
 		event(db, debt.id, "payment_recorded", "creditor", {
 			paymentId: id,
-			amountMinor: payment.amountMinor,
-			paidOn: payment.paidOn,
+			...payment.details,
 		}),
 		...settleIfPaid(db, debt.id, "creditor"),
 	];
@@ -198,16 +222,20 @@ export async function recordPayment(
  * debt page (it should be confirmed, not recorded again), or the user recorded
  * the same amount minutes ago.
  */
-async function checkRepeat(db: D1Database, debt: DebtWithBalance, amountMinor: number) {
+async function checkRepeat(
+	db: D1Database,
+	debt: DebtWithBalance,
+	{ amountMinor, currency }: { amountMinor: number; currency: string },
+) {
 	const { results } = await db
 		.prepare(
-			`SELECT * FROM payments WHERE debt_id = ? AND amount_minor = ? AND undone_at IS NULL
+			`SELECT * FROM payments WHERE debt_id = ? AND amount_minor = ? AND currency = ? AND undone_at IS NULL
 			   AND (status = 'pending' OR (reported_by = 'creditor' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)))
 			 ORDER BY created_at DESC`,
 		)
-		.bind(debt.id, amountMinor, REPEAT_WINDOW)
+		.bind(debt.id, amountMinor, currency, REPEAT_WINDOW)
 		.all<PaymentRow>();
-	const amount = formatMoney(amountMinor, debt.currency);
+	const amount = formatMoney(amountMinor, currency);
 	const pending = results.find((p) => p.status === "pending");
 	if (pending) {
 		throw new DomainError(
@@ -225,28 +253,28 @@ async function checkRepeat(db: D1Database, debt: DebtWithBalance, amountMinor: n
 /** A payment the debtor reports on the debt page. It waits for the creditor. */
 export async function reportPayment(db: D1Database, debt: DebtWithBalance, input: PaymentInput) {
 	if (debt.direction !== "owed_to_me") throw notFound();
-	const payment = parsePayment(debt, input);
+	const payment = await parsePayment(db, debt, input);
 	const id = randomId();
 	await commit(db, [
 		db
 			.prepare(
 				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
-				   paid_on, note, status)
-				 VALUES (?, ?, 'debtor', ?, ?, ?, ?, ?, 'pending')`,
+				   fx_rate, paid_on, note, status)
+				 VALUES (?, ?, 'debtor', ?, ?, ?, ?, ?, ?, 'pending')`,
 			)
 			.bind(
 				id,
 				debt.id,
 				payment.amountMinor,
 				payment.currency,
-				payment.amountMinor,
+				payment.convertedMinor,
+				payment.fxRate,
 				payment.paidOn,
 				payment.note,
 			),
 		event(db, debt.id, "payment_reported", "debtor", {
 			paymentId: id,
-			amountMinor: payment.amountMinor,
-			paidOn: payment.paidOn,
+			...payment.details,
 		}),
 	]);
 	return getPayment(db, id);

@@ -53,7 +53,7 @@ export async function exportJson(db: D1Database, user: User) {
 		},
 		debts: (debts!.results as DebtWithBalance[]).map((debt) => ({
 			...debtView(debt, user.timezone),
-			payments: paymentsOf(debt.id).map(paymentView),
+			payments: paymentsOf(debt.id).map((p) => paymentView(p, debt.currency)),
 			plans: plansOf(debt.id).map((p) => planView(p, debt, paymentsOf(debt.id))),
 			messages: messagesOf(debt.id).map(messageView),
 			reminders: remindersOf(debt.id).map((r) => ({
