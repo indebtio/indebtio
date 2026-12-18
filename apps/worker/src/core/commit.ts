@@ -1,5 +1,5 @@
 /**
- * Runs a change as one transaction. The rules in migrations/0004_money_rules.sql
+ * Runs a change as one transaction. The rules in migrations/0004_money_rules.sql and 0005
  * refuse it if another request changed the debt since the app checked it; the
  * person then gets a plain message instead of a database error.
  */
@@ -12,6 +12,8 @@ const REFUSALS: [code: string, message: string][] = [
 		"That's more than what's left to pay: the balance just changed. Look at the debt again.",
 	],
 	["money_rule:payment_decided", "This payment was already confirmed or rejected."],
+	["money_rule:payment_undone", "This payment was already undone."],
+	["money_rule:undo_closed", "This debt was just closed, so the payment wasn't undone."],
 	[
 		"money_rule:below_paid",
 		"The total can't be less than what's already been paid, and a payment was just recorded. Look at the debt again.",

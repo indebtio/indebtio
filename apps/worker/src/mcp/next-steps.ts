@@ -67,6 +67,24 @@ export function afterResponse(debt: DebtWithBalance, payment: PaymentRow): strin
 	return afterPayment(debt, false);
 }
 
+export function afterUndo(debt: DebtWithBalance, reopened: boolean): string[] {
+	const name = debt.counterparty_name;
+	const steps = [
+		`Tell the user the payment no longer counts${reopened ? ", so the debt is open again" : ""}. What's left: ${balance(debt)}. If it was recorded with a wrong amount or date, offer to record the right one with record_payment.`,
+	];
+	if (reopened) {
+		steps.push(
+			"Reminders may have ended when the debt was settled. Check list_reminders, and offer a new one only if the user wants it.",
+		);
+	}
+	if (debt.direction === "owed_to_me") {
+		steps.push(
+			`The debt page shows the change and the reason. Offer the user a short, kind message so ${name} isn't surprised by it. ${LANGUAGE.drafting}`,
+		);
+	}
+	return steps;
+}
+
 export function afterReply(debt: DebtWithBalance): string[] {
 	return [
 		`Indebtio doesn't notify ${debt.counterparty_name}. Offer the user a one-line message to send them, saying there's an answer on the debt page (the link they already have). ${LANGUAGE.drafting}`,
