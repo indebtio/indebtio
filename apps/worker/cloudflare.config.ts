@@ -36,8 +36,13 @@ export default defineConfig(({ mode }) => {
 				OAUTH_KV: bindings.kv(),
 				// Public origin of the app. Passkeys are bound to its hostname.
 				PUBLIC_URL: bindings.text(production ? "https://indebt.io" : "http://localhost:5173"),
-				// Optional: Google sign-in is hidden when the client ID is empty.
-				GOOGLE_CLIENT_ID: bindings.text(""),
+				// Optional: Google sign-in is hidden unless this and GOOGLE_CLIENT_SECRET are
+				// set. The ID isn't secret. It only works on indebt.io; use your own elsewhere.
+				GOOGLE_CLIENT_ID: bindings.text(
+					production
+						? "623137361675-8logh21k5j6cvmgrff7ettai4v7gauau.apps.googleusercontent.com"
+						: "",
+				),
 				GOOGLE_CLIENT_SECRET: bindings.secret(),
 				// /admin, where the operator reviews abuse reports, sits behind Cloudflare
 				// Access (application "Indebtio admin"). Neither value is secret. If you host

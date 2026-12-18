@@ -40,6 +40,7 @@ import {
 	ConsentPage,
 	type ConnectingClient,
 	ErrorPage,
+	GoogleSignUpPage,
 	HomePage,
 	LoginPage,
 	NudgePage,
@@ -161,14 +162,22 @@ app.get("/account", async (c) => {
 	const notice =
 		c.req.query("recovered") === "1"
 			? "You signed in with a recovery code. Add a passkey on this device so you don't run out."
-			: undefined;
+			: c.req.query("google") === "connected"
+				? "Google is connected. You can now sign in with it."
+				: undefined;
+	const error = {
+		failed: "Connecting Google didn't complete. Try again.",
+		taken: "That Google account already belongs to another Indebtio account.",
+	}[c.req.query("google") ?? ""];
 	return c.html(
 		<AccountPage
 			user={user}
 			passkeys={passkeys.length}
 			recoveryCodesLeft={codesLeft}
 			google={Boolean(google)}
+			canConnectGoogle={!google && googleEnabled(c.env)}
 			notice={notice}
+			error={error}
 			pushKey={vapidPublicKey(c.env.VAPID_PRIVATE_JWK)}
 			notificationDevices={devices}
 		/>,
@@ -358,7 +367,18 @@ app.post("/auth/recovery", async (c) => {
 // Google
 // ---------------------------------------------------------------------------
 
-type GoogleFlow = { state: string; verifier: string; next: string };
+type GoogleFlow = {
+	state: string;
+	verifier: string;
+	next: string;
+	/** Set when a signed-in user is connecting Google to their account. */
+	connectTo?: string;
+};
+/** A Google account nobody has used here yet, until the person says they're new. */
+type GoogleSignUpFlow = { sub: string; next: string };
+
+const loginError = (c: Ctx, message: string, next = "/account") =>
+	c.redirect(`/login?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`, 303);
 
 app.get("/auth/google/start", async (c) => {
 	if (!googleEnabled(c.env)) return c.notFound();
@@ -367,22 +387,66 @@ app.get("/auth/google/start", async (c) => {
 	return c.redirect(url);
 });
 
+// From the account page: adds Google to the account that's signed in.
+app.post("/auth/google/connect", async (c) => {
+	if (!googleEnabled(c.env)) return c.notFound();
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	const { url, state, verifier } = await googleAuthorizeUrl(c.env);
+	const flow = { state, verifier, next: "/account", connectTo: user.id };
+	await setFlow<GoogleFlow>(c, "google", flow);
+	return c.redirect(url, 303);
+});
+
 app.get("/auth/google/callback", async (c) => {
+	if (!googleEnabled(c.env)) return c.notFound();
 	const flow = await takeFlow<GoogleFlow>(c, "google");
+	const failed = () =>
+		flow?.connectTo
+			? c.redirect("/account?google=failed")
+			: loginError(c, "Google sign-in didn't complete. Try again.", flow?.next);
 	const code = c.req.query("code");
-	if (!flow || !code || c.req.query("state") !== flow.state) {
-		return c.redirect(
-			`/login?error=${encodeURIComponent("Google sign-in didn't complete. Try again.")}`,
-		);
+	if (!flow || !code || c.req.query("state") !== flow.state) return failed();
+	let identity;
+	try {
+		identity = await googleIdentity(c.env, code, flow.verifier);
+	} catch (error) {
+		console.error("google sign-in failed", error);
+		return failed();
 	}
-	const identity = await googleIdentity(c.env, code, flow.verifier);
 	const existing = await findGoogleUser(c.env.DB, identity.sub);
+	if (flow.connectTo) {
+		// Only for whoever started it: they may have signed out or switched accounts since.
+		if ((await sessionUserId(c)) !== flow.connectTo) return failed();
+		if (existing && existing !== flow.connectTo) return c.redirect("/account?google=taken");
+		if (!existing) await addGoogle(c.env.DB, flow.connectTo, identity.sub);
+		return c.redirect("/account?google=connected");
+	}
 	if (existing) {
 		await startSession(c, existing);
 		return c.redirect(flow.next);
 	}
-	const user = await createUser(c.env.DB, identity.name);
-	await addGoogle(c.env.DB, user.id, identity.sub);
+	// Ask before making an account: someone who signed up with a passkey would
+	// otherwise end up in a second, empty one.
+	await setFlow<GoogleSignUpFlow>(c, "google-sign-up", { sub: identity.sub, next: flow.next });
+	return c.html(<GoogleSignUpPage name={identity.name} next={flow.next} />);
+});
+
+app.post("/auth/google/create", async (c) => {
+	const flow = await takeFlow<GoogleSignUpFlow>(c, "google-sign-up");
+	if (!flow) return loginError(c, "This sign-up expired. Try again.");
+	const name = field(await c.req.formData(), "displayName")
+		.trim()
+		.slice(0, 60);
+	if (!name) return loginError(c, "Enter your first name. Try again.", flow.next);
+	// A second click on the button signs in to the account the first one made.
+	const existing = await findGoogleUser(c.env.DB, flow.sub);
+	if (existing) {
+		await startSession(c, existing);
+		return c.redirect(flow.next, 303);
+	}
+	const user = await createUser(c.env.DB, name);
+	await addGoogle(c.env.DB, user.id, flow.sub);
 	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
 	await startSession(c, user.id);
 	return c.html(<RecoveryCodes codes={codes} next={flow.next} heading="Welcome to Indebtio" />);

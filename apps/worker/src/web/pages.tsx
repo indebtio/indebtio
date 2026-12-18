@@ -79,6 +79,10 @@ export function Layout(props: {
 						<p>
 							Indebtio keeps records. It doesn't collect debts, handle money or give legal advice.
 						</p>
+						<p>
+							<a href="https://indebtio.com/privacy">Privacy</a> ·{" "}
+							<a href="https://indebtio.com/terms">Terms</a>
+						</p>
 					</footer>
 				</body>
 			</html>
@@ -150,6 +154,15 @@ function ClientContext(props: { client: ConnectingClient }) {
 	);
 }
 
+function AcceptTerms() {
+	return (
+		<p class="hint">
+			By creating an account you accept the <a href="https://indebtio.com/terms">terms</a>. The{" "}
+			<a href="https://indebtio.com/privacy">privacy policy</a> explains what's stored.
+		</p>
+	);
+}
+
 export function LoginPage(props: {
 	next: string;
 	google: boolean;
@@ -161,7 +174,9 @@ export function LoginPage(props: {
 			{props.client && <ClientContext client={props.client} />}
 			<h1>{props.client ? "Sign in to continue" : "Sign in to Indebtio"}</h1>
 			<p class="lede">
-				No password and no email. Use the passkey on your phone, computer or password manager.
+				{props.google
+					? "No password needed. Use the passkey on your phone, computer or password manager, or your Google account."
+					: "No password and no email. Use the passkey on your phone, computer or password manager."}
 			</p>
 			<ErrorSlot message={props.error} />
 			<div class="stack">
@@ -180,6 +195,9 @@ export function LoginPage(props: {
 			<details class="section">
 				<summary>New here? Create an account</summary>
 				<form class="stack" data-passkey-register data-next={props.next}>
+					{props.google && (
+						<p class="hint">You can also use Continue with Google above, without a passkey.</p>
+					)}
 					<p class="hint">
 						A passkey is a sign-in your device keeps for you, unlocked with your fingerprint, face
 						or screen lock. Indebtio never sees it.
@@ -200,6 +218,7 @@ export function LoginPage(props: {
 					<button type="submit" class="secondary wide">
 						Create an account with a passkey
 					</button>
+					<AcceptTerms />
 				</form>
 			</details>
 			<details class="section">
@@ -225,6 +244,48 @@ export function LoginPage(props: {
 					</button>
 				</form>
 			</details>
+		</Layout>
+	);
+}
+
+/** After signing in with a Google account Indebtio doesn't know: new here, or already have an account? */
+export function GoogleSignUpPage(props: { name: string; next: string }) {
+	return (
+		<Layout title="Create an account" inFlow>
+			<h1>New to Indebtio?</h1>
+			<p class="lede">No account uses this Google account yet.</p>
+			<form class="stack" method="post" action="/auth/google/create">
+				<div class="field">
+					<label for="name">Your first name</label>
+					<input
+						id="name"
+						class="input"
+						name="displayName"
+						type="text"
+						required
+						maxlength={60}
+						autocomplete="given-name"
+						value={props.name}
+					/>
+					<p class="hint">
+						Shown to people you share a debt with. Indebtio doesn't see your email address.
+					</p>
+				</div>
+				<button type="submit" class="primary wide">
+					Create an account
+				</button>
+				<AcceptTerms />
+			</form>
+			<section class="section" aria-labelledby="existing-title">
+				<h2 id="existing-title">Already have an account?</h2>
+				<p>
+					Sign in with your passkey or a recovery code. You can then connect Google on your account
+					page.
+				</p>
+				<a class="button secondary wide" href={`/login?next=${encodeURIComponent(props.next)}`}>
+					Sign in to my account
+				</a>
+			</section>
 		</Layout>
 	);
 }
@@ -264,7 +325,9 @@ export function AccountPage(props: {
 	passkeys: number;
 	recoveryCodesLeft: number;
 	google: boolean;
+	canConnectGoogle: boolean;
 	notice?: string;
+	error?: string;
 	/** The VAPID public key, for turning on notifications. */
 	pushKey: string;
 	notificationDevices: number;
@@ -282,7 +345,7 @@ export function AccountPage(props: {
 					{props.notice}
 				</p>
 			)}
-			<ErrorSlot />
+			<ErrorSlot message={props.error} />
 			<section class="section" aria-labelledby="signin-title">
 				<h2 id="signin-title">Sign-in methods</h2>
 				<dl class="facts">
@@ -297,6 +360,13 @@ export function AccountPage(props: {
 				<button type="button" class="wide" data-passkey-add>
 					Add a passkey on this device
 				</button>
+				{props.canConnectGoogle && (
+					<form method="post" action="/auth/google/connect">
+						<button type="submit" class="secondary wide">
+							Connect Google
+						</button>
+					</form>
+				)}
 				<details>
 					<summary>Make new recovery codes</summary>
 					<form class="stack" method="post" action="/account/recovery-codes">

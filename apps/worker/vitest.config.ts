@@ -12,7 +12,8 @@ export default defineConfig({
 				bindings: {
 					SESSION_SECRET: "test-session-secret-0123456789abcdefghij",
 					CONSENT_SECRET: "test-consent-secret-0123456789abcdefghij",
-					GOOGLE_CLIENT_SECRET: "",
+					GOOGLE_CLIENT_ID: "test-google-client",
+					GOOGLE_CLIENT_SECRET: "test-google-secret",
 					ACCESS_TEAM_DOMAIN: "test.cloudflareaccess.com",
 					ACCESS_AUD: "test-audience",
 					ADMIN_OPEN: "",
