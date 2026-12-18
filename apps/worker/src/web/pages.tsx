@@ -332,7 +332,9 @@ export function AccountPage(props: {
 	pushKey: string;
 	notificationDevices: number;
 }) {
-	const low = props.recoveryCodesLeft <= 2;
+	const noCodes = props.recoveryCodesLeft === 0;
+	const low = !noCodes && props.recoveryCodesLeft <= 2;
+	const onlyGoogle = props.google && props.passkeys === 0 && noCodes;
 	return (
 		<Layout title="Your account" scripts={["/js/push.js"]}>
 			<h1>Hi {props.user.display_name}</h1>
@@ -357,6 +359,12 @@ export function AccountPage(props: {
 						note={low ? "(running low, make new ones)" : undefined}
 					/>
 				</dl>
+				{onlyGoogle && (
+					<p class="notice">
+						Google is your only way to sign in. Add a passkey or make recovery codes as a backup, in
+						case you lose your Google account.
+					</p>
+				)}
 				<button type="button" class="wide" data-passkey-add>
 					Add a passkey on this device
 				</button>
@@ -368,14 +376,15 @@ export function AccountPage(props: {
 					</form>
 				)}
 				<details>
-					<summary>Make new recovery codes</summary>
+					<summary>{noCodes ? "Make recovery codes" : "Make new recovery codes"}</summary>
 					<form class="stack" method="post" action="/account/recovery-codes">
 						<p class="hint">
-							New codes cancel all your old ones, including any you've saved. You'll see the new
-							ones once.
+							{noCodes
+								? "Each code signs you in once if you can't sign in any other way. You'll see them once, so save them somewhere safe."
+								: "New codes cancel all your old ones, including any you've saved. You'll see the new ones once."}
 						</p>
 						<button type="submit" class="secondary wide">
-							Cancel old codes and make new ones
+							{noCodes ? "Make recovery codes" : "Cancel old codes and make new ones"}
 						</button>
 					</form>
 				</details>
