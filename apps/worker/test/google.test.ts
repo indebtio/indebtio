@@ -60,10 +60,15 @@ it("makes an account only after the person says they're new, then signs them in"
 	expect((await browser.fetch("/account")).status).toBe(302);
 
 	const created = await create(browser, "Em");
-	const codes = await created.text();
-	expect(codes).toContain("recovery codes");
-	expect(codes).toContain('href="/authorize?x=1"');
-	expect(await (await browser.fetch("/account")).text()).toContain("Hi Em");
+	expect(created.status).toBe(303);
+	expect(created.headers.get("Location")).toBe("/authorize?x=1");
+	const first = await (await browser.fetch("/account")).text();
+	expect(first).toContain("Hi Em");
+	// No codes at sign-up; the account page suggests a backup until there is one.
+	expect(first).toContain("Google is your only way to sign in");
+	const made = await browser.fetch("/account/recovery-codes", { method: "POST" });
+	expect(await made.text()).toContain("Your new recovery codes");
+	expect(await (await browser.fetch("/account")).text()).not.toContain("your only way to sign in");
 	// The sign-up can't be completed again.
 	expect((await create(browser, "Again")).headers.get("Location")).toContain("expired");
 	expect(await userCount()).toBe(before + 1);

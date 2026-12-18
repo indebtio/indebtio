@@ -447,9 +447,10 @@ app.post("/auth/google/create", async (c) => {
 	}
 	const user = await createUser(c.env.DB, name);
 	await addGoogle(c.env.DB, user.id, flow.sub);
-	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
 	await startSession(c, user.id);
-	return c.html(<RecoveryCodes codes={codes} next={flow.next} heading="Welcome to Indebtio" />);
+	// No recovery codes here: Google has its own account recovery, and this is often
+	// halfway through connecting an assistant. The account page suggests a backup.
+	return c.redirect(flow.next, 303);
 });
 
 // ---------------------------------------------------------------------------
