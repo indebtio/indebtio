@@ -55,6 +55,7 @@ import {
 	vapidPublicKey,
 } from "../core/push.ts";
 import { getNudge, markNudgeSent } from "../core/reminders.ts";
+import { admin } from "./admin.tsx";
 import { debtor } from "./debtor.tsx";
 
 type AppEnv = { Bindings: Env & { OAUTH_PROVIDER: OAuthHelpers } };
@@ -114,6 +115,7 @@ async function currentUser(c: Ctx) {
 app.get("/", (c) => c.html(<HomePage />));
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/d", debtor);
+app.route("/admin", admin);
 
 // ---------------------------------------------------------------------------
 // Sign-in pages

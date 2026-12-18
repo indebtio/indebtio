@@ -9,6 +9,8 @@ export interface User {
 	retention_months: 3 | 12 | 36;
 	/** When get_briefing last ran; its news starts after this. */
 	briefing_seen_at: string | null;
+	/** Set by the operator after abuse reports: no new debt pages. */
+	blocked_at: string | null;
 	created_at: string;
 	updated_at: string;
 }
