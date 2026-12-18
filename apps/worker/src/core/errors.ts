@@ -5,8 +5,15 @@
  */
 export class DomainError extends Error {
 	override name = "DomainError";
+	/** Whether the thing asked for doesn't exist (a 404 in the REST API). */
+	missing = false;
 }
 
+/** Too much in a short time (a 429 in the REST API). */
+export class RateLimitError extends DomainError {}
+
 export function notFound(what = "debt"): DomainError {
-	return new DomainError(`That ${what} doesn't exist, or isn't yours.`);
+	const error = new DomainError(`That ${what} doesn't exist, or isn't yours.`);
+	error.missing = true;
+	return error;
 }

@@ -18,7 +18,7 @@ import {
 	updateDebt,
 } from "../core/debts.ts";
 import { debtDetail } from "../core/detail.ts";
-import { DomainError } from "../core/errors.ts";
+import { DomainError, RateLimitError } from "../core/errors.ts";
 import { describeDebt, findDebt, type DebtRef } from "../core/lookup.ts";
 import {
 	listPayments,
@@ -28,7 +28,15 @@ import {
 	undoPayment,
 } from "../core/payments.ts";
 import { replyToDebtor } from "../core/thread.ts";
-import { currentUser, LANGUAGE, links, requireWrite, result, type ToolContext } from "./context.ts";
+import {
+	currentUser,
+	isApiCall,
+	LANGUAGE,
+	links,
+	requireWrite,
+	result,
+	type ToolContext,
+} from "./context.ts";
 import * as next from "./next-steps.ts";
 
 /** Amounts are decimal strings; numbers are accepted too, since assistants often send them. */
@@ -112,7 +120,7 @@ export function registerDebtTools(server: McpServer): void {
 			const user = await currentUser();
 			const { success } = await env.DEBT_RATE_LIMIT.limit({ key: user.id });
 			if (!success) {
-				throw new DomainError(
+				throw new RateLimitError(
 					"That's a lot of new debts in a short time, so this one wasn't recorded. Wait a minute, then call again with the same requestId.",
 				);
 			}
@@ -394,7 +402,7 @@ export function registerDebtTools(server: McpServer): void {
 		},
 		async () => {
 			const user = await currentUser();
-			const briefing = await getBriefing(db(), user, links());
+			const briefing = await getBriefing(db(), user, links(), { markSeen: !isApiCall() });
 			return result({ ...briefing, nextSteps: next.forBriefing(briefing) }, user);
 		},
 	);
