@@ -240,8 +240,21 @@ debtor.post("/:token/:action", async (c) => {
 	if (news) {
 		c.executionCtx.waitUntil(notifyUser(db, pushConfig(c.env), debt.user_id, news));
 	}
+	if (action === "abuse" && c.env.OPERATOR_USER_ID) {
+		c.executionCtx.waitUntil(
+			notifyUser(db, pushConfig(c.env), c.env.OPERATOR_USER_ID, ABUSE_ALERT),
+		);
+	}
 	return c.redirect(`/d/${loaded.token}?done=${action}`, 303);
 });
+
+/** For the operator. It names nobody, since it shows on a lock screen; the report is on /admin. */
+const ABUSE_ALERT: PushMessage = {
+	title: "New abuse report",
+	body: "Reminders on that debt are paused. Tap to review it.",
+	url: "/admin",
+	tag: "abuse",
+};
 
 /** The push notification the creditor gets for what the other person did. Details wait in the briefing. */
 function notification(

@@ -28,6 +28,7 @@ if (!/^VAPID_PRIVATE_JWK=/m.test(vars)) {
 	const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 	added.push(`VAPID_PRIVATE_JWK=${JSON.stringify(privateKey.export({ format: "jwk" }))}`);
 }
+if (!/^OPERATOR_USER_ID=/m.test(vars)) added.push("OPERATOR_USER_ID=");
 if (added.length) {
 	appendFileSync(devVars, `${vars.endsWith("\n") ? "" : "\n"}${added.join("\n")}\n`);
 	console.log(`✓ Added ${added.map((line) => line.split("=")[0]).join(", ")} to apps/worker/.dev.vars`);

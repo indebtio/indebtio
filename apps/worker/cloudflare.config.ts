@@ -53,6 +53,9 @@ export default defineConfig(({ mode }) => {
 				),
 				// There is no Access under `cf dev`, so /admin is open there. Never in production.
 				ADMIN_OPEN: bindings.text(mode === "development" ? "yes" : ""),
+				// Optional: the operator's own user ID. Their devices get a notification when
+				// someone reports abuse. Empty or missing means no alert.
+				OPERATOR_USER_ID: bindings.secret(),
 				// Signs session and short-lived flow cookies. 32+ random characters.
 				SESSION_SECRET: bindings.secret(),
 				// Signs remembered OAuth consent. 32+ random characters.
