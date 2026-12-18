@@ -1,0 +1,43 @@
+{
+	"name": "@indebtio/sdk",
+	"version": "0.1.0",
+	"description": "TypeScript client and command line for Indebtio, a free tracker for money between people",
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"homepage": "https://indebtio.com/docs",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/indebtio/indebtio.git",
+		"directory": "packages/sdk"
+	},
+	"engines": {
+		"node": ">=22"
+	},
+	"bin": {
+		"indebtio": "./dist/cli.js"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./openapi.json": "./openapi.json"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"files": [
+		"dist",
+		"openapi.json"
+	],
+	"scripts": {
+		"generate": "node scripts/generate.mjs",
+		"build": "tsc",
+		"check": "node scripts/generate.mjs --check && tsc --noEmit",
+		"test": "tsc && node --test test/*.test.mjs",
+		"prepack": "tsc"
+	},
+	"devDependencies": {
+		"typescript": "^6.0.3"
+	}
+}

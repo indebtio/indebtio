@@ -1,0 +1,126 @@
+---
+import Prose from "../../layouts/Prose.astro";
+
+const first = `curl https://indebt.io/api/v1/debts \\
+  -H "Authorization: Bearer $INDEBTIO_API_KEY"`;
+const create = `curl https://indebt.io/api/v1/debts \\
+  -H "Authorization: Bearer $INDEBTIO_API_KEY" \\
+  -d '{
+    "direction": "owed_to_me",
+    "counterpartyName": "Tom",
+    "amount": "200",
+    "currency": "EUR",
+    "note": "Concert tickets",
+    "requestId": "tickets-2026"
+  }'`;
+const error = `{
+  "error": {
+    "code": "not_possible",
+    "message": "That's more than what's left to pay (EUR 150.00)."
+  }
+}`;
+const hook = `{
+  "id": "9f1c…",
+  "type": "payment.reported",
+  "createdAt": "2026-12-18T14:05:00.000Z",
+  "data": { "debtId": "Tteajb0NRpR9X4IuA6mYuA" }
+}`;
+const sdk = `import { Indebtio } from "@indebtio/sdk";
+
+const indebtio = new Indebtio({ apiKey: process.env.INDEBTIO_API_KEY });
+const { debts } = await indebtio.listDebts();`;
+const cli = `npx @indebtio/sdk debts list
+npx @indebtio/sdk debts add Tom 200 EUR --note "Concert tickets"
+npx @indebtio/sdk --help`;
+const verify = `import { createHmac, timingSafeEqual } from "node:crypto";
+
+function isFromIndebtio(secret, header, rawBody) {
+  const [, t, v1] = /^t=(\\d+),v1=([0-9a-f]{64})$/.exec(header ?? "") ?? [];
+  if (!t || Math.abs(Date.now() / 1000 - t) > 300) return false;
+  const mac = createHmac("sha256", secret).update(\`\${t}.\${rawBody}\`).digest();
+  return timingSafeEqual(mac, Buffer.from(v1, "hex"));
+}`;
+---
+
+<Prose
+	title="Developer docs · Indebtio"
+	description="Use Indebtio from your own scripts with the REST API, webhooks and the TypeScript client."
+	heading="Developer docs"
+>
+	<p>
+		Most people use Indebtio through an assistant and never need this page. It's for using your own
+		account from a script. The API follows the same rules as the assistant, and it's free.
+	</p>
+	<p><a href="/docs/api">See every endpoint in the API reference</a></p>
+
+	<h2 id="start">Your first request</h2>
+	<p>
+		Make an API key on <a href="https://indebt.io/account">your account page</a>. Choose whether it
+		may only read, or also make changes. You see the key once. Anyone who has it can use your account,
+		so keep it out of chats and shared code.
+	</p>
+	<pre><code>{first}</code></pre>
+	<p>Record a debt:</p>
+	<pre><code>{create}</code></pre>
+	<p>
+		The answer has the link and code for the debt page. The code is shown only then. Indebtio never
+		contacts the other person, so sending the link is up to you.
+	</p>
+
+	<h2 id="basics">Good to know</h2>
+	<ul>
+		<li>Amounts are decimal strings, such as <code>"200.50"</code>. Dates are <code>YYYY-MM-DD</code>.</li>
+		<li>
+			Send a <code>requestId</code> you make up when you record a debt or a payment. If you retry with
+			the same one, nothing is recorded twice.
+		</li>
+		<li>Each key can make 60 requests a minute. After that you get a 429; wait a minute.</li>
+		<li>Fields the API doesn't know are refused, so a typo doesn't pass unnoticed.</li>
+		<li>Breaking changes only come in a new version, and the old one keeps working for 6 months.</li>
+	</ul>
+
+	<h2 id="errors">Errors</h2>
+	<p>
+		Every error has a <code>code</code> that stays the same and a <code>message</code> that says what
+		to do.
+	</p>
+	<pre><code>{error}</code></pre>
+	<ul>
+		<li><code>400 invalid_request</code>: something in the input isn't valid; see <code>issues</code>.</li>
+		<li><code>401 unauthorized</code>: the key is missing, wrong or deleted.</li>
+		<li><code>403 read_only_key</code>: the key may only read.</li>
+		<li><code>404 not_found</code>: it doesn't exist, or isn't yours.</li>
+		<li><code>422 not_possible</code>: the input is fine, but the rules don't allow it.</li>
+		<li><code>429 rate_limited</code>: too many requests.</li>
+	</ul>
+
+	<h2 id="webhooks">Webhooks</h2>
+	<p>
+		Indebtio can send a POST to your server when something happens. Add one with{" "}
+		<a href="/docs/api#createWebhook"><code>POST /webhooks</code></a>. The events are{" "}
+		<code>payment.reported</code>, <code>plan.proposed</code>, <code>debt.acknowledged</code>,{" "}
+		<code>debt.disputed</code>, <code>message.created</code> and <code>reminder.due</code>.
+	</p>
+	<pre><code>{hook}</code></pre>
+	<p>
+		It only says which debt, never names or amounts. Get the rest with{" "}
+		<a href="/docs/api#getDebt"><code>GET /debts/{"{debtId}"}</code></a>. Answer with any 2xx status
+		within 10 seconds. Otherwise it's tried again after 15 minutes, 1 hour, 6 hours and 24 hours. A
+		retry has the same <code>id</code>.
+	</p>
+	<p>
+		Check the <code>Indebtio-Signature</code> header with the secret you got when you added the webhook,
+		using the body exactly as it arrived:
+	</p>
+	<pre><code>{verify}</code></pre>
+
+	<h2 id="sdk">TypeScript client and command line</h2>
+	<pre><code>npm install @indebtio/sdk</code></pre>
+	<pre><code>{sdk}</code></pre>
+	<p>The same package has a command line tool. It reads your key from <code>INDEBTIO_API_KEY</code>:</p>
+	<pre><code>{cli}</code></pre>
+	<p>
+		For another language, generate a client from the{" "}
+		<a href="https://indebt.io/api/v1/openapi.json">OpenAPI description</a>.
+	</p>
+</Prose>

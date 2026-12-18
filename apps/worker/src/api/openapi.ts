@@ -13,7 +13,7 @@ function jsonSchema(schema: z.ZodType, io: "input" | "output"): Json {
 const body = (schema: Json) => ({ "application/json": { schema } });
 const failure = (description: string) => ({
 	description,
-	content: body({ $ref: "#/components/schemas/Error" }),
+	content: body({ $ref: "#/components/schemas/ApiError" }),
 });
 
 function build(publicUrl: string): Json {
@@ -127,7 +127,7 @@ function build(publicUrl: string): Json {
 				...Object.fromEntries(
 					Object.entries(results).map(([name, schema]) => [name, jsonSchema(schema, "output")]),
 				),
-				Error: jsonSchema(error, "output"),
+				ApiError: jsonSchema(error, "output"),
 			},
 		},
 	};
