@@ -14,7 +14,7 @@
 		"node": ">=22"
 	},
 	"bin": {
-		"indebtio": "./dist/cli.js"
+		"indebtio": "dist/cli.js"
 	},
 	"exports": {
 		".": {
