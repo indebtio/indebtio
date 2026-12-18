@@ -320,6 +320,20 @@ export function RecoveryCodes(props: { codes: string[]; next: string; heading: s
 	);
 }
 
+export interface Assistant {
+	grantId: string;
+	name: string;
+	canWrite: boolean;
+	connectedAt: Date;
+}
+
+const connectedOn = new Intl.DateTimeFormat("en-GB", {
+	day: "numeric",
+	month: "long",
+	year: "numeric",
+	timeZone: "UTC",
+});
+
 export function AccountPage(props: {
 	user: User;
 	passkeys: number;
@@ -331,6 +345,7 @@ export function AccountPage(props: {
 	/** The VAPID public key, for turning on notifications. */
 	pushKey: string;
 	notificationDevices: number;
+	assistants: Assistant[];
 }) {
 	const noCodes = props.recoveryCodesLeft === 0;
 	const low = !noCodes && props.recoveryCodesLeft <= 2;
@@ -375,6 +390,13 @@ export function AccountPage(props: {
 						</button>
 					</form>
 				)}
+				{props.google && !onlyGoogle && (
+					<form method="post" action="/account/google/remove">
+						<button type="submit" class="secondary wide">
+							Disconnect Google
+						</button>
+					</form>
+				)}
 				<details>
 					<summary>{noCodes ? "Make recovery codes" : "Make new recovery codes"}</summary>
 					<form class="stack" method="post" action="/account/recovery-codes">
@@ -388,6 +410,31 @@ export function AccountPage(props: {
 						</button>
 					</form>
 				</details>
+			</section>
+			<section class="section" aria-labelledby="assistants-title">
+				<h2 id="assistants-title">Connected assistants</h2>
+				{props.assistants.length === 0 ? (
+					<p>
+						None yet. <a href="https://indebtio.com/#connect">How to add Indebtio to one</a>
+					</p>
+				) : (
+					props.assistants.map((a) => (
+						<form class="stack" method="post" action="/account/assistants/remove">
+							<input type="hidden" name="grantId" value={a.grantId} />
+							<p>
+								<strong>{a.name}</strong>
+								<br />
+								<span class="hint">
+									{a.canWrite ? "Can read and change your debts" : "Can read your debts"} ·
+									connected {connectedOn.format(a.connectedAt)}
+								</span>
+							</p>
+							<button type="submit" class="secondary wide" aria-label={`Disconnect ${a.name}`}>
+								Disconnect
+							</button>
+						</form>
+					))
+				)}
 			</section>
 			<section class="section" aria-labelledby="push-title" data-push data-key={props.pushKey}>
 				<h2 id="push-title">Notifications</h2>
