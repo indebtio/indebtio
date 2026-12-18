@@ -26,6 +26,7 @@ import type { EventRow } from "../core/events.ts";
 import { formatMoney } from "../core/money.ts";
 import { notifyUser, pushConfig, type PushMessage } from "../core/push.ts";
 import { listPayments, reportPayment, type PaymentRow } from "../core/payments.ts";
+import { ratedCurrencies } from "../core/rates.ts";
 import {
 	acknowledge,
 	debtorMessage,
@@ -110,11 +111,12 @@ async function render(
 	status: 200 | 400 | 429 = 200,
 ) {
 	const db = c.env.DB;
-	const [events, messages, plans, payments] = await Promise.all([
+	const [events, messages, plans, payments, currencies] = await Promise.all([
 		listEvents(db, loaded.debt.id),
 		listMessages(db, loaded.debt.id),
 		listPlans(db, loaded.debt.id),
 		listPayments(db, loaded.debt.id),
+		ratedCurrencies(db, today()),
 	]);
 	return c.html(
 		<DebtPage
@@ -124,6 +126,7 @@ async function render(
 			messages={messages}
 			plans={plans}
 			payments={payments}
+			currencies={currencies.includes(loaded.debt.currency) ? currencies : []}
 		/>,
 		status,
 	);
@@ -208,6 +211,7 @@ debtor.post("/:token/:action", async (c) => {
 			case "payment":
 				await reportPayment(db, debt, {
 					amount: values.amount ?? "",
+					currency: values.currency || undefined,
 					paidOn: values.paidOn || undefined,
 					note: values.note,
 				});
@@ -271,7 +275,7 @@ function notification(
 		case "payment":
 			return {
 				title: `${name} says they've paid`,
-				body: `${values.amount ?? ""} ${debt.currency}. Confirm it with your assistant once you see it.`,
+				body: `${values.amount ?? ""} ${values.currency || debt.currency}. Confirm it with your assistant once you see it.`,
 				tag,
 			};
 		case "plan":
@@ -299,6 +303,8 @@ interface PageProps extends Loaded {
 	messages: MessageRow[];
 	plans: PlanRow[];
 	payments: PaymentRow[];
+	/** Currencies a payment can be in. Empty when only the debt's own will do. */
+	currencies: string[];
 	done?: string;
 	codeError?: string;
 	formError?: { action: Action; message: string };
@@ -453,7 +459,9 @@ function DebtPage(props: PageProps) {
 							<p class="hint">Tell {name} about a payment. They'll confirm it when they see it.</p>
 							{errorFor("payment")}
 							<div class="field">
-								<label for="pay-amount">Amount ({debt.currency})</label>
+								<label for="pay-amount">
+									{props.currencies.length ? "Amount" : `Amount (${debt.currency})`}
+								</label>
 								<input
 									id="pay-amount"
 									name="amount"
@@ -463,6 +471,24 @@ function DebtPage(props: PageProps) {
 									value={isOpen("payment") && v.amount}
 								/>
 							</div>
+							{props.currencies.length > 0 && (
+								<div class="field">
+									<label for="pay-currency">Currency</label>
+									<select id="pay-currency" name="currency" class="input">
+										{props.currencies.map((code) => (
+											<option
+												value={code}
+												selected={code === (v.currency ?? debt.currency) || undefined}
+											>
+												{code}
+											</option>
+										))}
+									</select>
+									<p class="hint">
+										Other currencies are converted at the European Central Bank's rate for that day.
+									</p>
+								</div>
+							)}
 							<div class="field">
 								<label for="paidOn">Date paid</label>
 								<input
@@ -726,6 +752,7 @@ const CLOSED_TEXT: Record<string, string> = {
 function eventText(e: EventRow, money: (minor: number) => string, creditor: string): string | null {
 	const p = JSON.parse(e.payload) as Record<string, unknown>;
 	const amount = (key: string) => money(Number(p[key] ?? 0));
+	const paid = typeof p.paid === "string" ? ` (${p.paid})` : "";
 	const why = typeof p.reason === "string" && p.reason ? `: ${p.reason}` : "";
 	switch (e.type) {
 		case "created":
@@ -736,9 +763,9 @@ function eventText(e: EventRow, money: (minor: number) => string, creditor: stri
 			return `Total corrected to ${amount("toMinor")}${why}`;
 		case "payment_recorded":
 		case "payment_confirmed":
-			return `Payment of ${amount("amountMinor")}`;
+			return `Payment of ${amount("amountMinor")}${paid}`;
 		case "payment_reported":
-			return `You reported a payment of ${amount("amountMinor")}`;
+			return `You reported a payment of ${amount("amountMinor")}${paid}`;
 		case "payment_rejected":
 			return `Reported payment of ${amount("amountMinor")} not confirmed${why}`;
 		case "payment_undone":
