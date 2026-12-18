@@ -110,6 +110,12 @@ export function registerDebtTools(server: McpServer): void {
 		async (input, context: ToolContext) => {
 			requireWrite(context);
 			const user = await currentUser();
+			const { success } = await env.DEBT_RATE_LIMIT.limit({ key: user.id });
+			if (!success) {
+				throw new DomainError(
+					"That's a lot of new debts in a short time, so this one wasn't recorded. Wait a minute, then call again with the same requestId.",
+				);
+			}
 			const { debt, access, repeated } = await createDebt(db(), user, input, links());
 			return result(
 				{
