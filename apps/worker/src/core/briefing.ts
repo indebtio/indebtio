@@ -12,8 +12,15 @@ import { paymentView, type PaymentRow } from "./payments.ts";
 import { dueNudges } from "./reminders.ts";
 import type { Links } from "./access.ts";
 
-/** Debtor actions worth reporting. Their messages are listed in full under newMessages. */
-const NEWS = ["acknowledged", "payment_reported", "plan_proposed", "disputed", "abuse_report"];
+/** Debtor actions worth reporting, and the outcome of an abuse review. Their messages are listed in full under newMessages. */
+const NEWS = [
+	"acknowledged",
+	"payment_reported",
+	"plan_proposed",
+	"disputed",
+	"abuse_report",
+	"abuse_reviewed",
+];
 
 export async function getBriefing(db: D1Database, user: User, links: Links) {
 	const now = new Date().toISOString();
@@ -26,7 +33,7 @@ export async function getBriefing(db: D1Database, user: User, links: Links) {
 		db
 			.prepare(
 				`SELECT e.*, d.counterparty_name, d.currency FROM debt_events e JOIN debts d ON d.id = e.debt_id
-				 WHERE d.user_id = ? AND e.actor = 'debtor' AND e.type IN (${NEWS.map(() => "?").join(", ")})
+				 WHERE d.user_id = ? AND e.type IN (${NEWS.map(() => "?").join(", ")})
 				   AND e.created_at > ? ORDER BY e.id LIMIT 100`,
 			)
 			.bind(user.id, ...NEWS, since ?? "")

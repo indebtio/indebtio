@@ -13,6 +13,9 @@ export default defineConfig({
 					SESSION_SECRET: "test-session-secret-0123456789abcdefghij",
 					CONSENT_SECRET: "test-consent-secret-0123456789abcdefghij",
 					GOOGLE_CLIENT_SECRET: "",
+					ACCESS_TEAM_DOMAIN: "test.cloudflareaccess.com",
+					ACCESS_AUD: "test-audience",
+					ADMIN_OPEN: "",
 					LINK_KEY: "dGVzdC1saW5rLWtleS0wMTIzNDU2Nzg5YWJjZGVmZ2g",
 					VAPID_PRIVATE_JWK: JSON.stringify(
 						generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({

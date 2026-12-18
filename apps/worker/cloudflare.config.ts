@@ -39,6 +39,15 @@ export default defineConfig(({ mode }) => {
 				// Optional: Google sign-in is hidden when the client ID is empty.
 				GOOGLE_CLIENT_ID: bindings.text(""),
 				GOOGLE_CLIENT_SECRET: bindings.secret(),
+				// /admin, where the operator reviews abuse reports, sits behind Cloudflare
+				// Access (application "Indebtio admin"). Neither value is secret. If you host
+				// your own copy, use your own, or leave them empty to turn the page off.
+				ACCESS_TEAM_DOMAIN: bindings.text(production ? "kayas.cloudflareaccess.com" : ""),
+				ACCESS_AUD: bindings.text(
+					production ? "227a87312ac88c66f704ef68af115481c0ea71e7e9350597aa388535ff339e52" : "",
+				),
+				// There is no Access under `cf dev`, so /admin is open there. Never in production.
+				ADMIN_OPEN: bindings.text(mode === "development" ? "yes" : ""),
 				// Signs session and short-lived flow cookies. 32+ random characters.
 				SESSION_SECRET: bindings.secret(),
 				// Signs remembered OAuth consent. 32+ random characters.
