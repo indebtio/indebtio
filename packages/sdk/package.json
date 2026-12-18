@@ -2,7 +2,7 @@
 	"name": "@indebtio/sdk",
 	"version": "0.1.0",
 	"description": "TypeScript client and command line for Indebtio, a free tracker for money between people",
-	"license": "AGPL-3.0-only",
+	"license": "MIT",
 	"type": "module",
 	"homepage": "https://indebtio.com/docs",
 	"repository": {

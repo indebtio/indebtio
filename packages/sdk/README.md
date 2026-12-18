@@ -21,3 +21,5 @@ indebtio --help
 Pass the same `requestId` when you retry a call, and nothing is recorded twice. The full reference is at [indebtio.com/docs](https://indebtio.com/docs).
 
 `src/generated.ts` is made from `openapi.json` with `pnpm generate`.
+
+This package is MIT licensed. The Indebtio app itself is AGPL-3.0.
