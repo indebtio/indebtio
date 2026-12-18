@@ -34,6 +34,8 @@ export interface DebtRow {
 	request_id: string | null;
 	/** Set when the other person reports abuse; reminders pause. */
 	abuse_reported_at: string | null;
+	/** When the user was told this closed debt will be deleted (retention.ts). */
+	deletion_warned_at: string | null;
 	created_at: string;
 	updated_at: string;
 }
@@ -49,7 +51,8 @@ export function balanceMinor(debt: DebtWithBalance): number {
 	return debt.amount_minor - debt.paid_minor;
 }
 
-const WITH_BALANCE = `SELECT d.*, COALESCE((SELECT SUM(p.converted_minor) FROM payments p
+/** Debts as `d`, each with paid_minor. */
+export const WITH_BALANCE = `SELECT d.*, COALESCE((SELECT SUM(p.converted_minor) FROM payments p
 	WHERE p.debt_id = d.id AND p.status = 'confirmed'), 0) AS paid_minor FROM debts d`;
 
 export async function getDebt(

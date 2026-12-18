@@ -30,6 +30,8 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 	expect(tools.result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
 		"close_debt",
 		"create_debt",
+		"delete_debt",
+		"export_data",
 		"get_account",
 		"get_briefing",
 		"get_debt",
