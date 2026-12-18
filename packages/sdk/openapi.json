@@ -1,0 +1,4903 @@
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "Indebtio API",
+		"version": "1",
+		"description": "Keep track of money people owe you, and money you owe. Make an API key on indebt.io/account. Each key can make 60 requests a minute. Amounts are decimal strings.",
+		"license": {
+			"name": "AGPL-3.0",
+			"identifier": "AGPL-3.0-only"
+		}
+	},
+	"servers": [
+		{
+			"url": "https://indebt.io/api/v1"
+		}
+	],
+	"security": [
+		{
+			"apiKey": []
+		}
+	],
+	"paths": {
+		"/account": {
+			"get": {
+				"operationId": "getAccount",
+				"summary": "Your account settings",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/account"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"operationId": "updateAccount",
+				"summary": "Change your account settings",
+				"parameters": [],
+				"requestBody": {
+					"required": false,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"displayName": {
+										"description": "The name shown to people the user shares debts with",
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 60
+									},
+									"homeCurrency": {
+										"description": "ISO 4217 code, e.g. EUR, USD, GBP",
+										"type": "string"
+									},
+									"country": {
+										"description": "ISO 3166-1 alpha-2 code, e.g. DK",
+										"type": "string",
+										"pattern": "^[A-Za-z]{2}$"
+									},
+									"timezone": {
+										"description": "IANA timezone, e.g. Europe/Copenhagen",
+										"type": "string"
+									},
+									"retentionMonths": {
+										"description": "Months to keep closed debts before automatic deletion",
+										"anyOf": [
+											{
+												"type": "number",
+												"const": 3
+											},
+											{
+												"type": "number",
+												"const": 12
+											},
+											{
+												"type": "number",
+												"const": 36
+											}
+										]
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/account"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/briefing": {
+			"get": {
+				"operationId": "getBriefing",
+				"summary": "What needs your attention, and totals",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/briefing"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/debts": {
+			"get": {
+				"operationId": "listDebts",
+				"summary": "List debts (open ones by default)",
+				"parameters": [
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"open",
+								"closed",
+								"all"
+							]
+						}
+					},
+					{
+						"name": "direction",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"owed_to_me",
+								"owed_by_me"
+							]
+						}
+					},
+					{
+						"name": "counterpartyName",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"description": "Matches part of the name",
+							"type": "string",
+							"maxLength": 60
+						}
+					},
+					{
+						"name": "currency",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"minLength": 3,
+							"maxLength": 3,
+							"description": "ISO 4217 code, e.g. EUR, USD, GBP"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/debts"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "createDebt",
+				"summary": "Record a debt. The link and code are only in this answer",
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"direction": {
+										"type": "string",
+										"enum": [
+											"owed_to_me",
+											"owed_by_me"
+										]
+									},
+									"counterpartyName": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 60,
+										"description": "The other person's name as the user calls them, e.g. Tom. Nothing else about them is stored."
+									},
+									"amount": {
+										"description": "Decimal amount in the debt's currency, e.g. \"200\" or \"200.50\"",
+										"type": [
+											"string",
+											"number"
+										]
+									},
+									"currency": {
+										"type": "string",
+										"minLength": 3,
+										"maxLength": 3,
+										"description": "ISO 4217 code, e.g. EUR, USD, GBP"
+									},
+									"lentOn": {
+										"type": "string",
+										"description": "When the money was lent, as YYYY-MM-DD. Work it out from \"now\" in any result."
+									},
+									"dueOn": {
+										"type": "string",
+										"description": "When it should be paid back, as YYYY-MM-DD. Work it out from \"now\" in any result."
+									},
+									"note": {
+										"description": "What it was for, e.g. Concert tickets. Shown on the debt page, so keep it neutral and in the language the other person reads (the user's, unless told otherwise).",
+										"type": "string",
+										"maxLength": 280
+									},
+									"requestId": {
+										"description": "A unique string you make up for this action. Reuse it if you retry the same call, so nothing is recorded twice.",
+										"type": "string",
+										"maxLength": 100
+									},
+									"confirmDuplicate": {
+										"description": "Only after the user confirms it's really a second one, when a tool warned of a repeat",
+										"type": "boolean"
+									}
+								},
+								"required": [
+									"direction",
+									"counterpartyName",
+									"amount"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/debtCreated"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/debts/{debtId}": {
+			"get": {
+				"operationId": "getDebt",
+				"summary": "One debt with its payments, messages and timeline",
+				"parameters": [
+					{
+						"name": "debtId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/debtDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"operationId": "updateDebt",
+				"summary": "Change a debt, add to it or correct its total",
+				"parameters": [
+					{
+						"name": "debtId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": false,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"rename": {
+										"description": "A new name for the other person",
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 60
+									},
+									"note": {
+										"type": "string",
+										"maxLength": 280
+									},
+									"dueOn": {
+										"description": "New due date (YYYY-MM-DD), or null to remove it",
+										"anyOf": [
+											{
+												"type": "string",
+												"description": "New due date, as YYYY-MM-DD. Work it out from \"now\" in any result."
+											},
+											{
+												"type": "null"
+											}
+										]
+									},
+									"addAmount": {
+										"type": "object",
+										"properties": {
+											"amount": {
+												"description": "Decimal amount in the debt's currency, e.g. \"200\" or \"200.50\"",
+												"type": [
+													"string",
+													"number"
+												]
+											},
+											"on": {
+												"type": "string",
+												"description": "When it was lent, as YYYY-MM-DD. Work it out from \"now\" in any result."
+											},
+											"reason": {
+												"type": "string",
+												"maxLength": 280
+											}
+										},
+										"required": [
+											"amount"
+										]
+									},
+									"correctTotal": {
+										"type": "object",
+										"properties": {
+											"amount": {
+												"description": "The corrected total",
+												"type": [
+													"string",
+													"number"
+												]
+											},
+											"reason": {
+												"type": "string",
+												"minLength": 1,
+												"maxLength": 280
+											}
+										},
+										"required": [
+											"amount",
+											"reason"
+										]
+									},
+									"requestId": {
+										"description": "A unique string you make up for this action. Reuse it if you retry the same call, so nothing is recorded twice.",
+										"type": "string",
+										"maxLength": 100
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/debt"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteDebt",
+				"summary": "Delete a debt and everything about it, for good",
+				"parameters": [
+					{
+						"name": "debtId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/debtDeleted"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/debts/{debtId}/close": {
+			"post": {
+				"operationId": "closeDebt",
+				"summary": "Close a debt as settled, forgiven or written off",
+				"parameters": [
+					{
+						"name": "debtId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"outcome": {
+										"type": "string",
+										"enum": [
+											"settled",
+											"forgiven",
+											"written_off"
+										]
+									},
+									"reason": {
+										"type": "string",
+										"maxLength": 280
+									}
+								},
+								"required": [
+									"outcome"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/debt"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/debts/{debtId}/access": {
+			"post": {
+				"operationId": "regenerateAccess",
+				"summary": "Make a new link and code. The old link stops working",
+				"parameters": [
+					{
+						"name": "debtId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/share"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/debts/{debtId}/replies": {
+			"post": {
+				"operationId": "reply",
+				"summary": "Write on the debt page, answer a plan or end a dispute",
+				"parameters": [
+					{
+						"name": "debtId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": false,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"message": {
+										"type": "string",
+										"maxLength": 1000
+									},
+									"plan": {
+										"type": "string",
+										"enum": [
+											"accept",
+											"decline"
+										]
+									},
+									"resolveDispute": {
+										"type": "boolean"
+									},
+									"confirmDuplicate": {
+										"description": "Only after the user confirms it's really a second one, when a tool warned of a repeat",
+										"type": "boolean"
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/debt"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/debts/{debtId}/payments": {
+			"post": {
+				"operationId": "recordPayment",
+				"summary": "Record a payment. It counts at once",
+				"parameters": [
+					{
+						"name": "debtId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"description": "Decimal amount in the debt's currency, e.g. \"200\" or \"200.50\"",
+										"type": [
+											"string",
+											"number"
+										]
+									},
+									"currency": {
+										"description": "Defaults to the debt's currency",
+										"type": "string",
+										"minLength": 3,
+										"maxLength": 3
+									},
+									"countsAs": {
+										"description": "Only for a payment in another currency: what it counts for in the debt's currency, if the user says they agreed on an amount. Otherwise leave it out.",
+										"type": [
+											"string",
+											"number"
+										]
+									},
+									"paidOn": {
+										"type": "string",
+										"description": "When it was paid, as YYYY-MM-DD. Work it out from \"now\" in any result."
+									},
+									"note": {
+										"description": "e.g. bank transfer, cash",
+										"type": "string",
+										"maxLength": 280
+									},
+									"requestId": {
+										"description": "A unique string you make up for this action. Reuse it if you retry the same call, so nothing is recorded twice.",
+										"type": "string",
+										"maxLength": 100
+									},
+									"confirmDuplicate": {
+										"description": "Only after the user confirms it's really a second one, when a tool warned of a repeat",
+										"type": "boolean"
+									}
+								},
+								"required": [
+									"amount"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/payment"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/payments/{paymentId}/respond": {
+			"post": {
+				"operationId": "respondToPayment",
+				"summary": "Confirm or reject a payment the other person reported",
+				"parameters": [
+					{
+						"name": "paymentId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"decision": {
+										"type": "string",
+										"enum": [
+											"confirm",
+											"reject"
+										]
+									},
+									"reason": {
+										"type": "string",
+										"maxLength": 280
+									}
+								},
+								"required": [
+									"decision"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/payment"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/payments/{paymentId}/undo": {
+			"post": {
+				"operationId": "undoPayment",
+				"summary": "Take back a payment recorded by mistake",
+				"parameters": [
+					{
+						"name": "paymentId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"reason": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 280,
+										"description": "Why, in neutral words, e.g. Entered twice"
+									}
+								},
+								"required": [
+									"reason"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/payment"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/reminders": {
+			"get": {
+				"operationId": "listReminders",
+				"summary": "Scheduled reminders, and those due for you to send",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/reminders"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/debts/{debtId}/reminders": {
+			"post": {
+				"operationId": "scheduleReminder",
+				"summary": "Schedule a reminder that you send yourself when it's due",
+				"parameters": [
+					{
+						"name": "debtId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"message": {
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 1000,
+										"description": "The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent."
+									},
+									"on": {
+										"type": "string",
+										"description": "The first date, YYYY-MM-DD. Work it out from \"now\" in any result."
+									},
+									"time": {
+										"description": "Time of day in the user's timezone, HH:MM between 08:00 and 21:00. Default 09:00.",
+										"type": "string"
+									},
+									"repeat": {
+										"oneOf": [
+											{
+												"type": "object",
+												"properties": {
+													"every": {
+														"type": "string",
+														"const": "week"
+													}
+												},
+												"required": [
+													"every"
+												]
+											},
+											{
+												"type": "object",
+												"properties": {
+													"every": {
+														"type": "string",
+														"const": "month"
+													},
+													"count": {
+														"description": "Every N months; default 1",
+														"type": "integer",
+														"minimum": 1,
+														"maximum": 12
+													}
+												},
+												"required": [
+													"every"
+												]
+											},
+											{
+												"type": "object",
+												"properties": {
+													"every": {
+														"type": "string",
+														"const": "days"
+													},
+													"count": {
+														"type": "integer",
+														"minimum": 7,
+														"maximum": 365,
+														"description": "Every N days, at least 7"
+													}
+												},
+												"required": [
+													"every",
+													"count"
+												]
+											}
+										],
+										"description": "How often it repeats until the debt is paid. Leave it out for a one-off."
+									},
+									"stopAfter": {
+										"description": "Stop after this many reminders. Leave out to continue until paid.",
+										"type": "integer",
+										"minimum": 1,
+										"maximum": 100
+									}
+								},
+								"required": [
+									"message",
+									"on"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/reminder"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/reminders/{reminderId}": {
+			"patch": {
+				"operationId": "updateReminder",
+				"summary": "Change or cancel a reminder",
+				"parameters": [
+					{
+						"name": "reminderId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": false,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"message": {
+										"description": "The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent.",
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 1000
+									},
+									"on": {
+										"description": "The next date, YYYY-MM-DD",
+										"type": "string"
+									},
+									"time": {
+										"description": "Time of day in the user's timezone, HH:MM between 08:00 and 21:00. Default 09:00.",
+										"type": "string"
+									},
+									"repeat": {
+										"description": "New repeat, or null to make it a one-off",
+										"anyOf": [
+											{
+												"oneOf": [
+													{
+														"type": "object",
+														"properties": {
+															"every": {
+																"type": "string",
+																"const": "week"
+															}
+														},
+														"required": [
+															"every"
+														]
+													},
+													{
+														"type": "object",
+														"properties": {
+															"every": {
+																"type": "string",
+																"const": "month"
+															},
+															"count": {
+																"description": "Every N months; default 1",
+																"type": "integer",
+																"minimum": 1,
+																"maximum": 12
+															}
+														},
+														"required": [
+															"every"
+														]
+													},
+													{
+														"type": "object",
+														"properties": {
+															"every": {
+																"type": "string",
+																"const": "days"
+															},
+															"count": {
+																"type": "integer",
+																"minimum": 7,
+																"maximum": 365,
+																"description": "Every N days, at least 7"
+															}
+														},
+														"required": [
+															"every",
+															"count"
+														]
+													}
+												],
+												"description": "How often it repeats until the debt is paid. Leave it out for a one-off."
+											},
+											{
+												"type": "null"
+											}
+										]
+									},
+									"stopAfter": {
+										"anyOf": [
+											{
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 100
+											},
+											{
+												"type": "null"
+											}
+										]
+									},
+									"cancel": {
+										"description": "Cancel the reminder",
+										"type": "boolean"
+									}
+								},
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/reminder"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/nudges/{nudgeId}/sent": {
+			"post": {
+				"operationId": "markReminderSent",
+				"summary": "Say that you sent a due reminder",
+				"parameters": [
+					{
+						"name": "nudgeId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/nudge"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/webhooks": {
+			"get": {
+				"operationId": "listWebhooks",
+				"summary": "Your webhooks, and how their last delivery went",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/webhooks"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "createWebhook",
+				"summary": "Get a signed POST when something happens. The secret is only in this answer",
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"url": {
+										"type": "string",
+										"maxLength": 2000,
+										"description": "Where to send events; https only"
+									},
+									"events": {
+										"description": "Leave it out for all events",
+										"minItems": 1,
+										"type": "array",
+										"items": {
+											"type": "string",
+											"enum": [
+												"payment.reported",
+												"plan.proposed",
+												"debt.acknowledged",
+												"debt.disputed",
+												"message.created",
+												"reminder.due"
+											]
+										}
+									}
+								},
+								"required": [
+									"url"
+								],
+								"additionalProperties": false
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/webhookCreated"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input isn't valid",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "The rules don't allow it; the message says why",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/webhooks/{webhookId}": {
+			"delete": {
+				"operationId": "deleteWebhook",
+				"summary": "Delete a webhook",
+				"parameters": [
+					{
+						"name": "webhookId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/webhookDeleted"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "The API key can only read",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "It doesn't exist, or isn't yours",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/export": {
+			"get": {
+				"operationId": "exportData",
+				"summary": "Everything stored about your debts",
+				"parameters": [],
+				"responses": {
+					"200": {
+						"description": "Done",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "The API key is missing or wrong",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests; wait a minute",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiError"
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"securitySchemes": {
+			"apiKey": {
+				"type": "http",
+				"scheme": "bearer"
+			}
+		},
+		"schemas": {
+			"webhookCreated": {
+				"type": "object",
+				"properties": {
+					"webhook": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"url": {
+								"type": "string"
+							},
+							"events": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"enum": [
+										"payment.reported",
+										"plan.proposed",
+										"debt.acknowledged",
+										"debt.disputed",
+										"message.created",
+										"reminder.due"
+									]
+								}
+							},
+							"secret": {
+								"type": "string",
+								"description": "For checking signatures. Shown once"
+							}
+						},
+						"required": [
+							"id",
+							"url",
+							"events",
+							"secret"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"webhook"
+				],
+				"additionalProperties": false
+			},
+			"webhooks": {
+				"type": "object",
+				"properties": {
+					"webhooks": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"url": {
+									"type": "string"
+								},
+								"events": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"enum": [
+											"payment.reported",
+											"plan.proposed",
+											"debt.acknowledged",
+											"debt.disputed",
+											"message.created",
+											"reminder.due"
+										]
+									}
+								},
+								"createdAt": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"failedDeliveries": {
+									"type": "number",
+									"description": "Given up on in the last week"
+								},
+								"lastResult": {
+									"type": [
+										"string",
+										"null"
+									]
+								}
+							},
+							"required": [
+								"id",
+								"url",
+								"events",
+								"createdAt",
+								"failedDeliveries",
+								"lastResult"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"webhooks"
+				],
+				"additionalProperties": false
+			},
+			"webhookDeleted": {
+				"type": "object",
+				"properties": {
+					"deleted": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"deleted"
+				],
+				"additionalProperties": false
+			},
+			"account": {
+				"type": "object",
+				"properties": {
+					"displayName": {
+						"type": "string"
+					},
+					"homeCurrency": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"country": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"timezone": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"retentionMonths": {
+						"type": "number"
+					},
+					"createdAt": {
+						"type": "string",
+						"description": "ISO 8601 date and time, UTC"
+					},
+					"onboardingComplete": {
+						"type": "boolean"
+					},
+					"notificationDevices": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"displayName",
+					"homeCurrency",
+					"country",
+					"timezone",
+					"retentionMonths",
+					"createdAt",
+					"onboardingComplete"
+				],
+				"additionalProperties": false
+			},
+			"briefing": {
+				"type": "object",
+				"properties": {
+					"since": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "ISO 8601 date and time, UTC"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "When the assistant last asked; the API doesn't change it"
+					},
+					"today": {
+						"type": "string",
+						"description": "YYYY-MM-DD"
+					},
+					"remindersDue": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"nudgeId": {
+									"type": "string"
+								},
+								"debtId": {
+									"type": "string"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"owed_to_me",
+										"owed_by_me"
+									]
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"balance": {
+									"type": "string"
+								},
+								"dueAt": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"text": {
+									"type": "string"
+								},
+								"linkMissing": {
+									"type": "boolean"
+								}
+							},
+							"required": [
+								"nudgeId",
+								"debtId",
+								"direction",
+								"counterpartyName",
+								"balance",
+								"dueAt",
+								"text",
+								"linkMissing"
+							],
+							"additionalProperties": false
+						}
+					},
+					"news": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"type": {
+									"type": "string"
+								},
+								"by": {
+									"type": "string",
+									"enum": [
+										"creditor",
+										"debtor",
+										"system"
+									]
+								},
+								"at": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"details": {
+									"type": "object",
+									"propertyNames": {
+										"type": "string"
+									},
+									"additionalProperties": {}
+								},
+								"debtId": {
+									"type": "string"
+								},
+								"counterpartyName": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"type",
+								"by",
+								"at",
+								"details",
+								"debtId",
+								"counterpartyName"
+							],
+							"additionalProperties": false
+						}
+					},
+					"newMessages": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "string"
+								},
+								"kind": {
+									"type": "string"
+								},
+								"text": {
+									"type": "string"
+								},
+								"at": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"debtId": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"from",
+								"kind",
+								"text",
+								"at",
+								"debtId"
+							],
+							"additionalProperties": false
+						}
+					},
+					"paymentsToConfirm": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"reportedBy": {
+									"type": "string",
+									"enum": [
+										"creditor",
+										"debtor"
+									]
+								},
+								"amount": {
+									"type": "object",
+									"properties": {
+										"amount": {
+											"type": "string",
+											"description": "Decimal, e.g. 200.50"
+										},
+										"currency": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amount",
+										"currency"
+									],
+									"additionalProperties": false
+								},
+								"countsAs": {
+									"description": "In the debt's currency, if the payment was in another",
+									"type": "object",
+									"properties": {
+										"amount": {
+											"type": "string",
+											"description": "Decimal, e.g. 200.50"
+										},
+										"currency": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amount",
+										"currency"
+									],
+									"additionalProperties": false
+								},
+								"exchangeRate": {
+									"type": "number"
+								},
+								"paidOn": {
+									"type": "string",
+									"description": "YYYY-MM-DD"
+								},
+								"note": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"status": {
+									"type": "string",
+									"enum": [
+										"pending",
+										"confirmed",
+										"rejected",
+										"undone"
+									]
+								},
+								"reportedAt": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"decidedAt": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "ISO 8601 date and time, UTC"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"undoneAt": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "ISO 8601 date and time, UTC"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"debtId": {
+									"type": "string"
+								},
+								"counterpartyName": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"id",
+								"reportedBy",
+								"amount",
+								"paidOn",
+								"note",
+								"status",
+								"reportedAt",
+								"decidedAt",
+								"undoneAt",
+								"debtId",
+								"counterpartyName"
+							],
+							"additionalProperties": false
+						}
+					},
+					"plansToAnswer": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"debtId": {
+									"type": "string"
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"installment": {
+									"type": "string"
+								},
+								"currency": {
+									"type": "string"
+								},
+								"interval": {
+									"type": "string"
+								},
+								"startOn": {
+									"type": "string",
+									"description": "YYYY-MM-DD"
+								}
+							},
+							"required": [
+								"debtId",
+								"counterpartyName",
+								"installment",
+								"currency",
+								"interval",
+								"startOn"
+							],
+							"additionalProperties": false
+						}
+					},
+					"disputed": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"debtId": {
+									"type": "string"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"owed_to_me",
+										"owed_by_me"
+									]
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"balance": {
+									"type": "string"
+								},
+								"dueOn": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "YYYY-MM-DD"
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							},
+							"required": [
+								"debtId",
+								"direction",
+								"counterpartyName",
+								"balance",
+								"dueOn"
+							],
+							"additionalProperties": false
+						}
+					},
+					"overdue": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"debtId": {
+									"type": "string"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"owed_to_me",
+										"owed_by_me"
+									]
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"balance": {
+									"type": "string"
+								},
+								"dueOn": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "YYYY-MM-DD"
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							},
+							"required": [
+								"debtId",
+								"direction",
+								"counterpartyName",
+								"balance",
+								"dueOn"
+							],
+							"additionalProperties": false
+						}
+					},
+					"dueThisWeek": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"debtId": {
+									"type": "string"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"owed_to_me",
+										"owed_by_me"
+									]
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"balance": {
+									"type": "string"
+								},
+								"dueOn": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "YYYY-MM-DD"
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							},
+							"required": [
+								"debtId",
+								"direction",
+								"counterpartyName",
+								"balance",
+								"dueOn"
+							],
+							"additionalProperties": false
+						}
+					},
+					"totals": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"currency": {
+									"type": "string"
+								},
+								"owedToMe": {
+									"type": "string"
+								},
+								"owedByMe": {
+									"type": "string"
+								},
+								"net": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"currency",
+								"owedToMe",
+								"owedByMe",
+								"net"
+							],
+							"additionalProperties": false
+						}
+					},
+					"deletingSoon": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"debtId": {
+									"type": "string"
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"note": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"deletesOn": {
+									"type": "string",
+									"description": "YYYY-MM-DD"
+								}
+							},
+							"required": [
+								"debtId",
+								"counterpartyName",
+								"note",
+								"deletesOn"
+							],
+							"additionalProperties": false
+						}
+					},
+					"homeEstimate": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"currency": {
+										"type": "string"
+									},
+									"owedToMe": {
+										"type": "string"
+									},
+									"owedByMe": {
+										"type": "string"
+									},
+									"net": {
+										"type": "string"
+									},
+									"ratesFrom": {
+										"type": "string",
+										"description": "YYYY-MM-DD"
+									},
+									"leftOut": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										}
+									}
+								},
+								"required": [
+									"currency",
+									"owedToMe",
+									"owedByMe",
+									"net",
+									"ratesFrom",
+									"leftOut"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"limitationWarnings": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"debtId": {
+									"type": "string"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"owed_to_me",
+										"owed_by_me"
+									]
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"balance": {
+									"type": "string"
+								},
+								"dueOn": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "YYYY-MM-DD"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"estimatedDate": {
+									"type": "string",
+									"description": "YYYY-MM-DD"
+								},
+								"daysLeft": {
+									"type": "number"
+								},
+								"warn": {
+									"type": "boolean"
+								},
+								"basis": {
+									"type": "string"
+								},
+								"disclaimer": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"debtId",
+								"direction",
+								"counterpartyName",
+								"balance",
+								"dueOn",
+								"estimatedDate",
+								"daysLeft",
+								"warn",
+								"basis",
+								"disclaimer"
+							],
+							"additionalProperties": false
+						}
+					},
+					"openDebts": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"since",
+					"today",
+					"remindersDue",
+					"news",
+					"newMessages",
+					"paymentsToConfirm",
+					"plansToAnswer",
+					"disputed",
+					"overdue",
+					"dueThisWeek",
+					"totals",
+					"deletingSoon",
+					"homeEstimate",
+					"limitationWarnings",
+					"openDebts"
+				],
+				"additionalProperties": false
+			},
+			"debtDetail": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"direction": {
+						"type": "string",
+						"enum": [
+							"owed_to_me",
+							"owed_by_me"
+						]
+					},
+					"counterpartyName": {
+						"type": "string"
+					},
+					"amount": {
+						"type": "object",
+						"properties": {
+							"amount": {
+								"type": "string",
+								"description": "Decimal, e.g. 200.50"
+							},
+							"currency": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"amount",
+							"currency"
+						],
+						"additionalProperties": false
+					},
+					"paid": {
+						"type": "object",
+						"properties": {
+							"amount": {
+								"type": "string",
+								"description": "Decimal, e.g. 200.50"
+							},
+							"currency": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"amount",
+							"currency"
+						],
+						"additionalProperties": false
+					},
+					"balance": {
+						"type": "object",
+						"properties": {
+							"amount": {
+								"type": "string",
+								"description": "Decimal, e.g. 200.50"
+							},
+							"currency": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"amount",
+							"currency"
+						],
+						"additionalProperties": false
+					},
+					"balanceText": {
+						"type": "string"
+					},
+					"lentOn": {
+						"type": "string",
+						"description": "YYYY-MM-DD"
+					},
+					"dueOn": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "YYYY-MM-DD"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"overdue": {
+						"type": "boolean"
+					},
+					"note": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"status": {
+						"type": "string",
+						"description": "open, disputed, settled, forgiven or written_off"
+					},
+					"closeReason": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"closedAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "ISO 8601 date and time, UTC"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"country": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"hasDebtPage": {
+						"type": "boolean"
+					},
+					"createdAt": {
+						"type": "string",
+						"description": "ISO 8601 date and time, UTC"
+					},
+					"limitation": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"estimatedDate": {
+										"type": "string",
+										"description": "YYYY-MM-DD"
+									},
+									"daysLeft": {
+										"type": "number"
+									},
+									"warn": {
+										"type": "boolean"
+									},
+									"basis": {
+										"type": "string"
+									},
+									"disclaimer": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"estimatedDate",
+									"daysLeft",
+									"warn",
+									"basis",
+									"disclaimer"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "An estimate, not legal advice"
+					},
+					"payments": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"reportedBy": {
+									"type": "string",
+									"enum": [
+										"creditor",
+										"debtor"
+									]
+								},
+								"amount": {
+									"type": "object",
+									"properties": {
+										"amount": {
+											"type": "string",
+											"description": "Decimal, e.g. 200.50"
+										},
+										"currency": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amount",
+										"currency"
+									],
+									"additionalProperties": false
+								},
+								"countsAs": {
+									"description": "In the debt's currency, if the payment was in another",
+									"type": "object",
+									"properties": {
+										"amount": {
+											"type": "string",
+											"description": "Decimal, e.g. 200.50"
+										},
+										"currency": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amount",
+										"currency"
+									],
+									"additionalProperties": false
+								},
+								"exchangeRate": {
+									"type": "number"
+								},
+								"paidOn": {
+									"type": "string",
+									"description": "YYYY-MM-DD"
+								},
+								"note": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"status": {
+									"type": "string",
+									"enum": [
+										"pending",
+										"confirmed",
+										"rejected",
+										"undone"
+									]
+								},
+								"reportedAt": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"decidedAt": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "ISO 8601 date and time, UTC"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"undoneAt": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "ISO 8601 date and time, UTC"
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							},
+							"required": [
+								"id",
+								"reportedBy",
+								"amount",
+								"paidOn",
+								"note",
+								"status",
+								"reportedAt",
+								"decidedAt",
+								"undoneAt"
+							],
+							"additionalProperties": false
+						}
+					},
+					"plan": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"status": {
+										"type": "string"
+									},
+									"installment": {
+										"type": "object",
+										"properties": {
+											"amount": {
+												"type": "string",
+												"description": "Decimal, e.g. 200.50"
+											},
+											"currency": {
+												"type": "string"
+											}
+										},
+										"required": [
+											"amount",
+											"currency"
+										],
+										"additionalProperties": false
+									},
+									"interval": {
+										"type": "string"
+									},
+									"startOn": {
+										"type": "string",
+										"description": "YYYY-MM-DD"
+									},
+									"proposedAt": {
+										"type": "string",
+										"description": "ISO 8601 date and time, UTC"
+									},
+									"decidedAt": {
+										"anyOf": [
+											{
+												"type": "string",
+												"description": "ISO 8601 date and time, UTC"
+											},
+											{
+												"type": "null"
+											}
+										]
+									},
+									"installments": {
+										"type": "array",
+										"items": {
+											"type": "object",
+											"properties": {
+												"dueOn": {
+													"type": "string",
+													"description": "YYYY-MM-DD"
+												},
+												"amount": {
+													"type": "string"
+												},
+												"paid": {
+													"type": "string"
+												},
+												"status": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"dueOn",
+												"amount",
+												"paid",
+												"status"
+											],
+											"additionalProperties": false
+										}
+									}
+								},
+								"required": [
+									"status",
+									"installment",
+									"interval",
+									"startOn",
+									"proposedAt",
+									"decidedAt"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"proposedPlan": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"status": {
+										"type": "string"
+									},
+									"installment": {
+										"type": "object",
+										"properties": {
+											"amount": {
+												"type": "string",
+												"description": "Decimal, e.g. 200.50"
+											},
+											"currency": {
+												"type": "string"
+											}
+										},
+										"required": [
+											"amount",
+											"currency"
+										],
+										"additionalProperties": false
+									},
+									"interval": {
+										"type": "string"
+									},
+									"startOn": {
+										"type": "string",
+										"description": "YYYY-MM-DD"
+									},
+									"proposedAt": {
+										"type": "string",
+										"description": "ISO 8601 date and time, UTC"
+									},
+									"decidedAt": {
+										"anyOf": [
+											{
+												"type": "string",
+												"description": "ISO 8601 date and time, UTC"
+											},
+											{
+												"type": "null"
+											}
+										]
+									},
+									"installments": {
+										"type": "array",
+										"items": {
+											"type": "object",
+											"properties": {
+												"dueOn": {
+													"type": "string",
+													"description": "YYYY-MM-DD"
+												},
+												"amount": {
+													"type": "string"
+												},
+												"paid": {
+													"type": "string"
+												},
+												"status": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"dueOn",
+												"amount",
+												"paid",
+												"status"
+											],
+											"additionalProperties": false
+										}
+									}
+								},
+								"required": [
+									"status",
+									"installment",
+									"interval",
+									"startOn",
+									"proposedAt",
+									"decidedAt"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"messages": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"from": {
+									"type": "string",
+									"enum": [
+										"creditor",
+										"debtor"
+									]
+								},
+								"kind": {
+									"type": "string"
+								},
+								"text": {
+									"type": "string"
+								},
+								"at": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								}
+							},
+							"required": [
+								"from",
+								"kind",
+								"text",
+								"at"
+							],
+							"additionalProperties": false
+						}
+					},
+					"timeline": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"type": {
+									"type": "string"
+								},
+								"by": {
+									"type": "string",
+									"enum": [
+										"creditor",
+										"debtor",
+										"system"
+									]
+								},
+								"at": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"details": {
+									"type": "object",
+									"propertyNames": {
+										"type": "string"
+									},
+									"additionalProperties": {}
+								}
+							},
+							"required": [
+								"type",
+								"by",
+								"at",
+								"details"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"id",
+					"direction",
+					"counterpartyName",
+					"amount",
+					"paid",
+					"balance",
+					"balanceText",
+					"lentOn",
+					"dueOn",
+					"overdue",
+					"note",
+					"status",
+					"closeReason",
+					"closedAt",
+					"country",
+					"hasDebtPage",
+					"createdAt",
+					"limitation",
+					"payments",
+					"plan",
+					"proposedPlan",
+					"messages",
+					"timeline"
+				],
+				"additionalProperties": false
+			},
+			"debt": {
+				"type": "object",
+				"properties": {
+					"debt": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"direction": {
+								"type": "string",
+								"enum": [
+									"owed_to_me",
+									"owed_by_me"
+								]
+							},
+							"counterpartyName": {
+								"type": "string"
+							},
+							"amount": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"paid": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"balance": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"balanceText": {
+								"type": "string"
+							},
+							"lentOn": {
+								"type": "string",
+								"description": "YYYY-MM-DD"
+							},
+							"dueOn": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "YYYY-MM-DD"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"overdue": {
+								"type": "boolean"
+							},
+							"note": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"status": {
+								"type": "string",
+								"description": "open, disputed, settled, forgiven or written_off"
+							},
+							"closeReason": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"closedAt": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "ISO 8601 date and time, UTC"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"country": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"hasDebtPage": {
+								"type": "boolean"
+							},
+							"createdAt": {
+								"type": "string",
+								"description": "ISO 8601 date and time, UTC"
+							}
+						},
+						"required": [
+							"id",
+							"direction",
+							"counterpartyName",
+							"amount",
+							"paid",
+							"balance",
+							"balanceText",
+							"lentOn",
+							"dueOn",
+							"overdue",
+							"note",
+							"status",
+							"closeReason",
+							"closedAt",
+							"country",
+							"hasDebtPage",
+							"createdAt"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"debt"
+				],
+				"additionalProperties": false
+			},
+			"debtCreated": {
+				"type": "object",
+				"properties": {
+					"debt": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"direction": {
+								"type": "string",
+								"enum": [
+									"owed_to_me",
+									"owed_by_me"
+								]
+							},
+							"counterpartyName": {
+								"type": "string"
+							},
+							"amount": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"paid": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"balance": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"balanceText": {
+								"type": "string"
+							},
+							"lentOn": {
+								"type": "string",
+								"description": "YYYY-MM-DD"
+							},
+							"dueOn": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "YYYY-MM-DD"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"overdue": {
+								"type": "boolean"
+							},
+							"note": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"status": {
+								"type": "string",
+								"description": "open, disputed, settled, forgiven or written_off"
+							},
+							"closeReason": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"closedAt": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "ISO 8601 date and time, UTC"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"country": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"hasDebtPage": {
+								"type": "boolean"
+							},
+							"createdAt": {
+								"type": "string",
+								"description": "ISO 8601 date and time, UTC"
+							}
+						},
+						"required": [
+							"id",
+							"direction",
+							"counterpartyName",
+							"amount",
+							"paid",
+							"balance",
+							"balanceText",
+							"lentOn",
+							"dueOn",
+							"overdue",
+							"note",
+							"status",
+							"closeReason",
+							"closedAt",
+							"country",
+							"hasDebtPage",
+							"createdAt"
+						],
+						"additionalProperties": false
+					},
+					"share": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"link": {
+										"type": "string"
+									},
+									"code": {
+										"type": "string"
+									},
+									"note": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"link",
+									"code",
+									"note"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"debt",
+					"share"
+				],
+				"additionalProperties": false
+			},
+			"debtDeleted": {
+				"type": "object",
+				"properties": {
+					"deleted": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"direction": {
+								"type": "string",
+								"enum": [
+									"owed_to_me",
+									"owed_by_me"
+								]
+							},
+							"counterpartyName": {
+								"type": "string"
+							},
+							"amount": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"paid": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"balance": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"balanceText": {
+								"type": "string"
+							},
+							"lentOn": {
+								"type": "string",
+								"description": "YYYY-MM-DD"
+							},
+							"dueOn": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "YYYY-MM-DD"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"overdue": {
+								"type": "boolean"
+							},
+							"note": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"status": {
+								"type": "string",
+								"description": "open, disputed, settled, forgiven or written_off"
+							},
+							"closeReason": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"closedAt": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "ISO 8601 date and time, UTC"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"country": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"hasDebtPage": {
+								"type": "boolean"
+							},
+							"createdAt": {
+								"type": "string",
+								"description": "ISO 8601 date and time, UTC"
+							}
+						},
+						"required": [
+							"id",
+							"direction",
+							"counterpartyName",
+							"amount",
+							"paid",
+							"balance",
+							"balanceText",
+							"lentOn",
+							"dueOn",
+							"overdue",
+							"note",
+							"status",
+							"closeReason",
+							"closedAt",
+							"country",
+							"hasDebtPage",
+							"createdAt"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"deleted"
+				],
+				"additionalProperties": false
+			},
+			"debts": {
+				"type": "object",
+				"properties": {
+					"debts": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"owed_to_me",
+										"owed_by_me"
+									]
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"amount": {
+									"type": "object",
+									"properties": {
+										"amount": {
+											"type": "string",
+											"description": "Decimal, e.g. 200.50"
+										},
+										"currency": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amount",
+										"currency"
+									],
+									"additionalProperties": false
+								},
+								"paid": {
+									"type": "object",
+									"properties": {
+										"amount": {
+											"type": "string",
+											"description": "Decimal, e.g. 200.50"
+										},
+										"currency": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amount",
+										"currency"
+									],
+									"additionalProperties": false
+								},
+								"balance": {
+									"type": "object",
+									"properties": {
+										"amount": {
+											"type": "string",
+											"description": "Decimal, e.g. 200.50"
+										},
+										"currency": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amount",
+										"currency"
+									],
+									"additionalProperties": false
+								},
+								"balanceText": {
+									"type": "string"
+								},
+								"lentOn": {
+									"type": "string",
+									"description": "YYYY-MM-DD"
+								},
+								"dueOn": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "YYYY-MM-DD"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"overdue": {
+									"type": "boolean"
+								},
+								"note": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"status": {
+									"type": "string",
+									"description": "open, disputed, settled, forgiven or written_off"
+								},
+								"closeReason": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"closedAt": {
+									"anyOf": [
+										{
+											"type": "string",
+											"description": "ISO 8601 date and time, UTC"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"country": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"hasDebtPage": {
+									"type": "boolean"
+								},
+								"createdAt": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"homeBalance": {
+									"type": "object",
+									"properties": {
+										"amount": {
+											"type": "string",
+											"description": "Decimal, e.g. 200.50"
+										},
+										"currency": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"amount",
+										"currency"
+									],
+									"additionalProperties": false
+								}
+							},
+							"required": [
+								"id",
+								"direction",
+								"counterpartyName",
+								"amount",
+								"paid",
+								"balance",
+								"balanceText",
+								"lentOn",
+								"dueOn",
+								"overdue",
+								"note",
+								"status",
+								"closeReason",
+								"closedAt",
+								"country",
+								"hasDebtPage",
+								"createdAt"
+							],
+							"additionalProperties": false
+						}
+					},
+					"homeRatesFrom": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "YYYY-MM-DD"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"debts",
+					"homeRatesFrom"
+				],
+				"additionalProperties": false
+			},
+			"share": {
+				"type": "object",
+				"properties": {
+					"share": {
+						"type": "object",
+						"properties": {
+							"link": {
+								"type": "string"
+							},
+							"code": {
+								"type": "string"
+							},
+							"note": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"link",
+							"code",
+							"note"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"share"
+				],
+				"additionalProperties": false
+			},
+			"payment": {
+				"type": "object",
+				"properties": {
+					"payment": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"reportedBy": {
+								"type": "string",
+								"enum": [
+									"creditor",
+									"debtor"
+								]
+							},
+							"amount": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"countsAs": {
+								"description": "In the debt's currency, if the payment was in another",
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"exchangeRate": {
+								"type": "number"
+							},
+							"paidOn": {
+								"type": "string",
+								"description": "YYYY-MM-DD"
+							},
+							"note": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"status": {
+								"type": "string",
+								"enum": [
+									"pending",
+									"confirmed",
+									"rejected",
+									"undone"
+								]
+							},
+							"reportedAt": {
+								"type": "string",
+								"description": "ISO 8601 date and time, UTC"
+							},
+							"decidedAt": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "ISO 8601 date and time, UTC"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"undoneAt": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "ISO 8601 date and time, UTC"
+									},
+									{
+										"type": "null"
+									}
+								]
+							}
+						},
+						"required": [
+							"id",
+							"reportedBy",
+							"amount",
+							"paidOn",
+							"note",
+							"status",
+							"reportedAt",
+							"decidedAt",
+							"undoneAt"
+						],
+						"additionalProperties": false
+					},
+					"debt": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"direction": {
+								"type": "string",
+								"enum": [
+									"owed_to_me",
+									"owed_by_me"
+								]
+							},
+							"counterpartyName": {
+								"type": "string"
+							},
+							"amount": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"paid": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"balance": {
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string",
+										"description": "Decimal, e.g. 200.50"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"amount",
+									"currency"
+								],
+								"additionalProperties": false
+							},
+							"balanceText": {
+								"type": "string"
+							},
+							"lentOn": {
+								"type": "string",
+								"description": "YYYY-MM-DD"
+							},
+							"dueOn": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "YYYY-MM-DD"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"overdue": {
+								"type": "boolean"
+							},
+							"note": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"status": {
+								"type": "string",
+								"description": "open, disputed, settled, forgiven or written_off"
+							},
+							"closeReason": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"closedAt": {
+								"anyOf": [
+									{
+										"type": "string",
+										"description": "ISO 8601 date and time, UTC"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"country": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"hasDebtPage": {
+								"type": "boolean"
+							},
+							"createdAt": {
+								"type": "string",
+								"description": "ISO 8601 date and time, UTC"
+							}
+						},
+						"required": [
+							"id",
+							"direction",
+							"counterpartyName",
+							"amount",
+							"paid",
+							"balance",
+							"balanceText",
+							"lentOn",
+							"dueOn",
+							"overdue",
+							"note",
+							"status",
+							"closeReason",
+							"closedAt",
+							"country",
+							"hasDebtPage",
+							"createdAt"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"payment",
+					"debt"
+				],
+				"additionalProperties": false
+			},
+			"reminder": {
+				"type": "object",
+				"properties": {
+					"reminder": {
+						"type": "object",
+						"properties": {
+							"reminderId": {
+								"type": "string"
+							},
+							"debtId": {
+								"type": "string"
+							},
+							"counterpartyName": {
+								"type": "string"
+							},
+							"message": {
+								"type": "string"
+							},
+							"time": {
+								"type": "string"
+							},
+							"repeat": {
+								"type": "string"
+							},
+							"stopAfter": {
+								"type": "string"
+							},
+							"status": {
+								"type": "string"
+							},
+							"pausedBecause": {
+								"type": "string"
+							},
+							"next": {
+								"anyOf": [
+									{
+										"type": "object",
+										"propertyNames": {
+											"type": "string"
+										},
+										"additionalProperties": {}
+									},
+									{
+										"type": "null"
+									}
+								]
+							}
+						},
+						"required": [
+							"reminderId",
+							"debtId",
+							"counterpartyName",
+							"message",
+							"time",
+							"repeat",
+							"stopAfter",
+							"status",
+							"next"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"reminder"
+				],
+				"additionalProperties": false
+			},
+			"reminders": {
+				"type": "object",
+				"properties": {
+					"reminders": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"reminderId": {
+									"type": "string"
+								},
+								"debtId": {
+									"type": "string"
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"message": {
+									"type": "string"
+								},
+								"time": {
+									"type": "string"
+								},
+								"repeat": {
+									"type": "string"
+								},
+								"stopAfter": {
+									"type": "string"
+								},
+								"status": {
+									"type": "string"
+								},
+								"pausedBecause": {
+									"type": "string"
+								},
+								"next": {
+									"anyOf": [
+										{
+											"type": "object",
+											"propertyNames": {
+												"type": "string"
+											},
+											"additionalProperties": {}
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							},
+							"required": [
+								"reminderId",
+								"debtId",
+								"counterpartyName",
+								"message",
+								"time",
+								"repeat",
+								"stopAfter",
+								"status",
+								"next"
+							],
+							"additionalProperties": false
+						}
+					},
+					"due": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"nudgeId": {
+									"type": "string"
+								},
+								"debtId": {
+									"type": "string"
+								},
+								"direction": {
+									"type": "string",
+									"enum": [
+										"owed_to_me",
+										"owed_by_me"
+									]
+								},
+								"counterpartyName": {
+									"type": "string"
+								},
+								"balance": {
+									"type": "string"
+								},
+								"dueAt": {
+									"type": "string",
+									"description": "ISO 8601 date and time, UTC"
+								},
+								"text": {
+									"type": "string"
+								},
+								"linkMissing": {
+									"type": "boolean"
+								}
+							},
+							"required": [
+								"nudgeId",
+								"debtId",
+								"direction",
+								"counterpartyName",
+								"balance",
+								"dueAt",
+								"text",
+								"linkMissing"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"reminders",
+					"due"
+				],
+				"additionalProperties": false
+			},
+			"nudge": {
+				"type": "object",
+				"properties": {
+					"nudgeId": {
+						"type": "string"
+					},
+					"status": {
+						"type": "string"
+					},
+					"sentAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "ISO 8601 date and time, UTC"
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"nudgeId",
+					"status",
+					"sentAt"
+				],
+				"additionalProperties": false
+			},
+			"ApiError": {
+				"type": "object",
+				"properties": {
+					"error": {
+						"type": "object",
+						"properties": {
+							"code": {
+								"type": "string",
+								"enum": [
+									"unauthorized",
+									"read_only_key",
+									"invalid_request",
+									"not_found",
+									"not_possible",
+									"rate_limited",
+									"internal"
+								]
+							},
+							"message": {
+								"type": "string"
+							},
+							"issues": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"path": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"path",
+										"message"
+									],
+									"additionalProperties": false
+								}
+							}
+						},
+						"required": [
+							"code",
+							"message"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"error"
+				],
+				"additionalProperties": false
+			}
+		}
+	}
+}

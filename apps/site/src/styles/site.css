@@ -702,3 +702,7 @@ pre code {
 	padding-left: 1.25em;
 	list-style: disc;
 }
+
+.prose > pre {
+	margin-block: 0.75rem 1.25rem;
+}

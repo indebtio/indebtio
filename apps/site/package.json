@@ -13,7 +13,8 @@
 	"dependencies": {
 		"@astrojs/cloudflare": "^15.0.0",
 		"@indebtio/brand": "workspace:*",
-		"astro": "^7.5.2"
+		"astro": "^7.5.2",
+		"@indebtio/sdk": "workspace:*"
 	},
 	"devDependencies": {
 		"cf": "^1.1.0",
