@@ -1601,11 +1601,11 @@
 										"type": "string",
 										"minLength": 1,
 										"maxLength": 1000,
-										"description": "The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent."
+										"description": "The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent."
 									},
 									"on": {
-										"type": "string",
-										"description": "The first date, YYYY-MM-DD. Work it out from \"now\" in any result."
+										"description": "The first date, YYYY-MM-DD. Work it out from \"now\" in any result. Needed unless the reminder follows the payment plan.",
+										"type": "string"
 									},
 									"time": {
 										"description": "Time of day in the user's timezone, HH:MM between 08:00 and 21:00. Default 09:00.",
@@ -1661,6 +1661,25 @@
 													"every",
 													"count"
 												]
+											},
+											{
+												"type": "object",
+												"properties": {
+													"every": {
+														"type": "string",
+														"const": "installment",
+														"description": "Follows the accepted payment plan: goes off for each installment that isn't paid yet"
+													},
+													"daysBefore": {
+														"description": "How many days before each due date; default 0, on the day itself",
+														"type": "integer",
+														"minimum": 0,
+														"maximum": 6
+													}
+												},
+												"required": [
+													"every"
+												]
 											}
 										],
 										"description": "How often it repeats until the debt is paid. Leave it out for a one-off."
@@ -1673,8 +1692,7 @@
 									}
 								},
 								"required": [
-									"message",
-									"on"
+									"message"
 								],
 								"additionalProperties": false
 							}
@@ -1777,7 +1795,7 @@
 								"type": "object",
 								"properties": {
 									"message": {
-										"description": "The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent.",
+										"description": "The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent.",
 										"type": "string",
 										"minLength": 1,
 										"maxLength": 1000
@@ -1842,6 +1860,25 @@
 														"required": [
 															"every",
 															"count"
+														]
+													},
+													{
+														"type": "object",
+														"properties": {
+															"every": {
+																"type": "string",
+																"const": "installment",
+																"description": "Follows the accepted payment plan: goes off for each installment that isn't paid yet"
+															},
+															"daysBefore": {
+																"description": "How many days before each due date; default 0, on the day itself",
+																"type": "integer",
+																"minimum": 0,
+																"maximum": 6
+															}
+														},
+														"required": [
+															"every"
 														]
 													}
 												],
