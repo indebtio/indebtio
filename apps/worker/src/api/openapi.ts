@@ -1,7 +1,7 @@
 /** The OpenAPI document, made from the same schemas the routes check input with. */
 import { z } from "zod";
 import { callerSchema, pathParams, ROUTES } from "./routes.ts";
-import { error, results } from "./schemas.ts";
+import { error, results, webhookInput } from "./schemas.ts";
 
 type Json = Record<string, unknown>;
 
@@ -60,6 +60,43 @@ function build(publicUrl: string): Json {
 			},
 		};
 	}
+	const ok = (status: number, name: string, extra: Json = {}) => ({
+		[status]: { description: "Done", content: body({ $ref: `#/components/schemas/${name}` }) },
+		401: failure("The API key is missing or wrong"),
+		429: failure("Too many requests; wait a minute"),
+		...extra,
+	});
+	const readOnly = { 403: failure("The API key can only read") };
+	paths["/webhooks"] = {
+		get: {
+			operationId: "listWebhooks",
+			summary: "Your webhooks, and how their last delivery went",
+			parameters: [],
+			responses: ok(200, "webhooks"),
+		},
+		post: {
+			operationId: "createWebhook",
+			summary: "Get a signed POST when something happens. The secret is only in this answer",
+			parameters: [],
+			requestBody: { required: true, content: body(jsonSchema(webhookInput, "input")) },
+			responses: ok(201, "webhookCreated", {
+				...readOnly,
+				400: failure("The input isn't valid"),
+				422: failure("The rules don't allow it; the message says why"),
+			}),
+		},
+	};
+	paths["/webhooks/{webhookId}"] = {
+		delete: {
+			operationId: "deleteWebhook",
+			summary: "Delete a webhook",
+			parameters: [{ name: "webhookId", in: "path", required: true, schema: { type: "string" } }],
+			responses: ok(200, "webhookDeleted", {
+				...readOnly,
+				404: failure("It doesn't exist, or isn't yours"),
+			}),
+		},
+	};
 	paths["/export"] = {
 		get: {
 			operationId: "exportData",

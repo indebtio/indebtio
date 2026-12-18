@@ -25,6 +25,7 @@ import { DomainError } from "../core/errors.ts";
 import type { EventRow } from "../core/events.ts";
 import { formatMoney } from "../core/money.ts";
 import { notifyUser, pushConfig, type PushMessage } from "../core/push.ts";
+import { deliverWebhooks } from "../core/webhooks.ts";
 import { listPayments, reportPayment, type PaymentRow } from "../core/payments.ts";
 import { ratedCurrencies } from "../core/rates.ts";
 import {
@@ -244,6 +245,7 @@ debtor.post("/:token/:action", async (c) => {
 	if (news) {
 		c.executionCtx.waitUntil(notifyUser(db, pushConfig(c.env), debt.user_id, news));
 	}
+	c.executionCtx.waitUntil(deliverWebhooks(db, c.env.LINK_KEY, { userId: debt.user_id }));
 	if (action === "abuse" && c.env.OPERATOR_USER_ID) {
 		c.executionCtx.waitUntil(
 			notifyUser(db, pushConfig(c.env), c.env.OPERATOR_USER_ID, ABUSE_ALERT),
