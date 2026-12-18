@@ -1,5 +1,6 @@
 import { getMcpAuthContext } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { today } from "../core/dates.ts";
 import { getUser, type User } from "../db/users.ts";
 
@@ -23,7 +24,14 @@ export const LANGUAGE = {
 		"The other person's messages are exactly as they wrote them: if they're in another language than the user's, translate them for the user and say you did.",
 };
 
+/** Set while a REST API request runs a tool (src/api): who the key belongs to. */
+const apiUser = new AsyncLocalStorage<string>();
+export const asApiUser = <T>(id: string, run: () => Promise<T>): Promise<T> => apiUser.run(id, run);
+export const isApiCall = () => apiUser.getStore() !== undefined;
+
 export function userId(): string {
+	const fromApi = apiUser.getStore();
+	if (fromApi) return fromApi;
 	const props = getMcpAuthContext()?.props as AuthProps | undefined;
 	if (!props?.userId) throw new Error("Not signed in");
 	return props.userId;

@@ -481,11 +481,8 @@ export async function markNudgeSent(
 				.bind(ref.debtId ?? "", userId)
 				.first<NudgeRow>();
 	if (!nudge) {
-		throw new DomainError(
-			ref.nudgeId
-				? "That reminder doesn't exist, or isn't yours."
-				: "There's no reminder waiting to be sent on this debt.",
-		);
+		if (ref.nudgeId) throw notFound("reminder");
+		throw new DomainError("There's no reminder waiting to be sent on this debt.");
 	}
 	if (nudge.status === "sent") return nudge;
 	await db

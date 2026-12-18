@@ -25,7 +25,13 @@ const NEWS = [
 	"abuse_reviewed",
 ];
 
-export async function getBriefing(db: D1Database, user: User, links: Links) {
+export async function getBriefing(
+	db: D1Database,
+	user: User,
+	links: Links,
+	/** A script that polls must not use up the news the assistant hasn't told the user yet. */
+	{ markSeen = true } = {},
+) {
 	const now = new Date().toISOString();
 	const since = user.briefing_seen_at;
 	const day = today(user.timezone);
@@ -174,6 +180,8 @@ export async function getBriefing(db: D1Database, user: User, links: Links) {
 		openDebts: debts.length,
 	};
 
-	await db.prepare("UPDATE users SET briefing_seen_at = ? WHERE id = ?").bind(now, user.id).run();
+	if (markSeen) {
+		await db.prepare("UPDATE users SET briefing_seen_at = ? WHERE id = ?").bind(now, user.id).run();
+	}
 	return briefing;
 }

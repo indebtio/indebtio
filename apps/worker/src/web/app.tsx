@@ -41,6 +41,7 @@ import {
 import {
 	AccountDeletedPage,
 	AccountPage,
+	ApiKeyPage,
 	ConsentPage,
 	type Assistant,
 	type ConnectingClient,
@@ -63,6 +64,8 @@ import {
 } from "../core/push.ts";
 import { getNudge, markNudgeSent } from "../core/reminders.ts";
 import { deleteAccount } from "../core/retention.ts";
+import { api } from "../api/app.ts";
+import { createApiKey, deleteApiKey, listApiKeys } from "../db/api-keys.ts";
 import { admin } from "./admin.tsx";
 import { debtor } from "./debtor.tsx";
 
@@ -84,6 +87,9 @@ app.use(async (c, next) => {
 		"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
 	);
 });
+
+// Before the cross-site check: the API takes a key and ignores cookies.
+app.route("/api/v1", api);
 
 // State-changing requests must come from our own pages (CSRF protection).
 // Browsers send Sec-Fetch-Site on every request; it is the reliable signal.
@@ -158,7 +164,7 @@ async function connectingClient(c: Ctx, next: string): Promise<ConnectingClient 
 app.get("/account", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account");
-	const [passkeys, codesLeft, google, devices, assistants] = await Promise.all([
+	const [passkeys, codesLeft, google, devices, assistants, apiKeys] = await Promise.all([
 		listPasskeyIds(c.env.DB, user.id),
 		countUnusedRecoveryCodes(c.env.DB, user.id),
 		c.env.DB.prepare("SELECT 1 FROM credentials WHERE type = 'google' AND user_id = ?")
@@ -166,6 +172,7 @@ app.get("/account", async (c) => {
 			.first(),
 		countSubscriptions(c.env.DB, user.id),
 		connectedAssistants(c.env.OAUTH_PROVIDER, user.id),
+		listApiKeys(c.env.DB, user.id),
 	]);
 	const notice =
 		c.req.query("recovered") === "1"
@@ -194,6 +201,7 @@ app.get("/account", async (c) => {
 			pushKey={vapidPublicKey(c.env.VAPID_PRIVATE_JWK)}
 			notificationDevices={devices}
 			assistants={assistants}
+			apiKeys={apiKeys}
 		/>,
 	);
 });
@@ -329,6 +337,31 @@ app.post("/account/assistants/remove", async (c) => {
 	await c.env.OAUTH_PROVIDER.revokeGrant(grantId, user.id);
 	await forgetConsents(c.env.DB, user.id);
 	return c.redirect("/account?assistant=removed", 303);
+});
+
+// Only here and not as an MCP tool, so a key never ends up in a chat.
+app.post("/account/keys", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	const form = await c.req.formData();
+	try {
+		const key = await createApiKey(c.env.DB, user.id, {
+			name: field(form, "name"),
+			canWrite: field(form, "write") === "yes",
+		});
+		c.header("Cache-Control", "no-store");
+		return c.html(<ApiKeyPage apiKey={key} />);
+	} catch (error) {
+		if (error instanceof DomainError) return c.html(<ErrorPage message={error.message} />, 400);
+		throw error;
+	}
+});
+
+app.post("/account/keys/remove", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	await deleteApiKey(c.env.DB, user.id, field(await c.req.formData(), "id"));
+	return c.redirect("/account", 303);
 });
 
 app.post("/account/google/remove", async (c) => {

@@ -58,7 +58,12 @@ export function createServer(): McpServer {
 		{ name: "Indebtio", version: "0.1.0" },
 		{ instructions: INSTRUCTIONS },
 	);
+	registerTools(server);
+	return server;
+}
 
+/** Every tool. The REST API (src/api) runs these too. */
+export function registerTools(server: McpServer): void {
 	server.registerTool(
 		"get_account",
 		{
@@ -131,5 +136,4 @@ export function createServer(): McpServer {
 	registerDebtTools(server);
 	registerReminderTools(server);
 	registerDataTools(server);
-	return server;
 }
