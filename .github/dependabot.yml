@@ -4,6 +4,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # These must move together with the "vite" override in pnpm-workspace.yaml,
+    # which Dependabot doesn't update. Security alerts still cover them.
+    ignore:
+      - dependency-name: vite-plus
+      - dependency-name: vite
+      - dependency-name: vitest
     groups:
       minor-and-patch:
         update-types: [minor, patch]

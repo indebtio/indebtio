@@ -1,8 +1,8 @@
 /**
- * Daily limit on assistants registering themselves (/oauth/register). Nobody is
- * signed in there, and each registration writes to KV, whose free tier allows
- * about 1,000 writes a day. Without a limit anyone could use those up, and
- * connected assistants could no longer renew their access.
+ * Daily limits on what writes to KV: assistants registering themselves
+ * (/oauth/register, where nobody is signed in), connecting and renewing their
+ * access. KV's free tier allows about 1,000 writes a day. Without limits anyone
+ * could use those up, and no assistant could renew its access.
  */
 import { sha256Hex } from "../crypto.ts";
 
@@ -10,6 +10,12 @@ import { sha256Hex } from "../crypto.ts";
 export const REGISTRATIONS_PER_IP = 100;
 /** Leaves most of the KV writes for assistants that are already connected. */
 export const REGISTRATIONS_PER_DAY = 400;
+
+/**
+ * Connections and renewals per user. Access lasts an hour, so an assistant in
+ * use all day renews 24 times; this leaves room for several.
+ */
+export const ACCESS_PER_USER = 150;
 
 /** Counts one more, unless today's limit is reached. At the limit nothing is written. */
 async function countToday(
@@ -48,6 +54,11 @@ export async function mayRegister(env: Env, ip: string, now = new Date()): Promi
 		(await countToday(env.DB, day, `register:${who}`, REGISTRATIONS_PER_IP)) &&
 		(await countToday(env.DB, day, "register", REGISTRATIONS_PER_DAY))
 	);
+}
+
+/** Whether this user's assistants may get or renew access once more today. */
+export function mayGetAccess(db: D1Database, userId: string, now = new Date()): Promise<boolean> {
+	return countToday(db, now.toISOString().slice(0, 10), `access:${userId}`, ACCESS_PER_USER);
 }
 
 /** The cron job's part: forgets old counts and sessions that have expired. */

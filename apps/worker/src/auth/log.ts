@@ -18,6 +18,7 @@ export type SecurityEvent =
 	| "assistant_connected"
 	| "assistant_removed"
 	| "registration_refused"
+	| "access_limited"
 	| "debt_code_locked";
 
 export function logSecurity(event: SecurityEvent, details: Record<string, string> = {}): void {
