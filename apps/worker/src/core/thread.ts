@@ -11,6 +11,7 @@ import {
 	getDebt,
 	OPEN_STATUSES,
 	REPEAT_WINDOW,
+	WITH_BALANCE,
 	type DebtWithBalance,
 } from "./debts.ts";
 import { DomainError, notFound } from "./errors.ts";
@@ -79,22 +80,36 @@ function message(
 /**
  * The debtor confirms they owe the current balance, under their full name.
  * Recorded as evidence: the name, the time, the amount and the exact wording.
+ * If the balance isn't the one they saw, nothing is recorded.
  */
 export async function acknowledge(
 	db: D1Database,
 	debt: DebtWithBalance,
 	fullName: string,
 	wording: string,
+	/** The balance on the page they ticked the box on. */
+	seenMinor: number,
 ) {
 	requireOpen(debt);
 	const name = text(fullName, "full name", 120);
 	if (!name.includes(" ")) throw new DomainError("Write your full name, first and last.");
-	await event(db, debt.id, "acknowledged", "debtor", {
-		fullName: name,
-		balanceMinor: balanceMinor(debt),
-		currency: debt.currency,
-		wording,
-	}).run();
+	const payload = { fullName: name, balanceMinor: seenMinor, currency: debt.currency, wording };
+	const recorded =
+		seenMinor === balanceMinor(debt) &&
+		// Checked again as it's saved: the debt may change after it was read.
+		(await db
+			.prepare(
+				`INSERT INTO debt_events (debt_id, type, actor, payload)
+				 SELECT id, 'acknowledged', 'debtor', ?1 FROM (${WITH_BALANCE} WHERE d.id = ?2)
+				 WHERE amount_minor - paid_minor = ?3 AND status IN ('open', 'disputed') RETURNING id`,
+			)
+			.bind(JSON.stringify(payload), debt.id, seenMinor)
+			.first());
+	if (!recorded) {
+		throw new DomainError(
+			"The amount changed while this page was open, so nothing was confirmed. Check the amount now, then confirm again if it's right.",
+		);
+	}
 }
 
 export async function dispute(

@@ -6,6 +6,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { Hono, type Context } from "hono";
+import { logSecurity } from "../auth/log.ts";
 import { googleAuthorizeUrl, googleEnabled, googleIdentity } from "../auth/google.ts";
 import {
 	authenticationOptions,
@@ -14,9 +15,10 @@ import {
 	verifyRegistration,
 } from "../auth/passkeys.ts";
 import {
+	currentUser,
+	endOtherSessions,
 	endSession,
 	safeNext,
-	sessionUserId,
 	setFlow,
 	startSession,
 	takeFlow,
@@ -30,10 +32,11 @@ import {
 	findGoogleUser,
 	findPasskey,
 	forgetConsents,
-	getUser,
 	listPasskeyIds,
+	listPasskeys,
 	regenerateRecoveryCodes,
 	removeGoogle,
+	removePasskey,
 	touchPasskey,
 	useRecoveryCode,
 	type User,
@@ -84,8 +87,10 @@ app.use(async (c, next) => {
 	c.header("X-Frame-Options", "DENY");
 	c.header(
 		"Content-Security-Policy",
-		"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+		"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'",
 	);
+	// Pages show debts, recovery codes and account details: never keep a copy.
+	if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "private, no-store");
 });
 
 // Before the cross-site check: the API takes a key and ignores cookies.
@@ -121,11 +126,6 @@ function field(form: FormData, name: string): string {
 	return typeof value === "string" ? value : "";
 }
 
-async function currentUser(c: Ctx) {
-	const id = await sessionUserId(c);
-	return id ? getUser(c.env.DB, id) : null;
-}
-
 app.get("/", (c) => c.html(<HomePage />));
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/d", debtor);
@@ -135,13 +135,22 @@ app.route("/admin", admin);
 // Sign-in pages
 // ---------------------------------------------------------------------------
 
+/** The link carries only which message to show, so nobody can put their own words on this page. */
+const LOGIN_ERRORS = {
+	recovery: "That recovery code isn't valid or was already used.",
+	google: "Google sign-in didn't complete. Try again.",
+	expired: "This sign-up expired. Try again.",
+	name: "Enter your first name. Try again.",
+};
+type LoginError = keyof typeof LOGIN_ERRORS;
+
 app.get("/login", async (c) => {
 	const next = safeNext(c.req.query("next"));
 	return c.html(
 		<LoginPage
 			next={next}
 			google={googleEnabled(c.env)}
-			error={c.req.query("error")}
+			error={LOGIN_ERRORS[c.req.query("error") as LoginError]}
 			client={await connectingClient(c, next)}
 		/>,
 	);
@@ -165,7 +174,7 @@ app.get("/account", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account");
 	const [passkeys, codesLeft, google, devices, assistants, apiKeys] = await Promise.all([
-		listPasskeyIds(c.env.DB, user.id),
+		listPasskeys(c.env.DB, user.id),
 		countUnusedRecoveryCodes(c.env.DB, user.id),
 		c.env.DB.prepare("SELECT 1 FROM credentials WHERE type = 'google' AND user_id = ?")
 			.bind(user.id)
@@ -175,7 +184,11 @@ app.get("/account", async (c) => {
 		listApiKeys(c.env.DB, user.id),
 	]);
 	const notice =
-		c.req.query("recovered") === "1"
+		{
+			removed: "Passkey removed, and you're signed out on all other devices.",
+			"signed-out": "You're signed out everywhere except here.",
+		}[c.req.query("done") ?? ""] ??
+		(c.req.query("recovered") === "1"
 			? "You signed in with a recovery code. Add a passkey on this device so you don't run out."
 			: c.req.query("google") === "connected"
 				? "Google is connected. You can now sign in with it."
@@ -183,16 +196,17 @@ app.get("/account", async (c) => {
 					? "Google is disconnected. You can't sign in with it any more."
 					: c.req.query("assistant") === "removed"
 						? "Disconnected. That assistant can't see or change anything any more."
-						: undefined;
+						: undefined);
 	const error = {
 		failed: "Connecting Google didn't complete. Try again.",
 		taken: "That Google account already belongs to another Indebtio account.",
 		needed: "Google is your only way to sign in. Add a passkey or make recovery codes first.",
-	}[c.req.query("google") ?? ""];
+		passkey: "That's your only way to sign in. Add another passkey or make recovery codes first.",
+	}[c.req.query("error") ?? c.req.query("google") ?? ""];
 	return c.html(
 		<AccountPage
 			user={user}
-			passkeys={passkeys.length}
+			passkeys={passkeys}
 			recoveryCodesLeft={codesLeft}
 			google={Boolean(google)}
 			canConnectGoogle={!google && googleEnabled(c.env)}
@@ -273,7 +287,29 @@ app.post("/account/recovery-codes", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account");
 	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
+	logSecurity("recovery_codes_made", { userId: user.id });
 	return c.html(<RecoveryCodes codes={codes} next="/account" heading="Your new recovery codes" />);
+});
+
+app.post("/account/passkeys/remove", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	const id = field(await c.req.formData(), "id");
+	if (!(await removePasskey(c.env.DB, user.id, id))) {
+		return c.redirect("/account?error=passkey", 303);
+	}
+	// Whoever has the device may still be signed in on it.
+	await endOtherSessions(c, user.id);
+	logSecurity("passkey_removed", { userId: user.id });
+	return c.redirect("/account?done=removed", 303);
+});
+
+app.post("/account/sign-out-others", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	await endOtherSessions(c, user.id);
+	logSecurity("signed_out_everywhere", { userId: user.id });
+	return c.redirect("/account?done=signed-out", 303);
 });
 
 app.get("/account/:file{export\\.(json|csv)}", async (c) => {
@@ -297,7 +333,8 @@ app.post("/account/delete", async (c) => {
 	if (!user) return c.redirect("/login?next=/account", 303);
 	if (field(await c.req.formData(), "confirm") !== "yes") return c.redirect("/account", 303);
 	await deleteAccount(c.env.DB, user.id);
-	endSession(c);
+	await endSession(c);
+	logSecurity("account_deleted", { userId: user.id });
 	// The tokens already stopped working with the account; this clears them away.
 	c.executionCtx.waitUntil(revokeAllGrants(c.env.OAUTH_PROVIDER, user.id));
 	return c.html(<AccountDeletedPage />);
@@ -336,6 +373,7 @@ app.post("/account/assistants/remove", async (c) => {
 	// Only this user's grants are found under their id.
 	await c.env.OAUTH_PROVIDER.revokeGrant(grantId, user.id);
 	await forgetConsents(c.env.DB, user.id);
+	logSecurity("assistant_removed", { userId: user.id });
 	return c.redirect("/account?assistant=removed", 303);
 });
 
@@ -349,7 +387,7 @@ app.post("/account/keys", async (c) => {
 			name: field(form, "name"),
 			canWrite: field(form, "write") === "yes",
 		});
-		c.header("Cache-Control", "no-store");
+		logSecurity("api_key_made", { userId: user.id });
 		return c.html(<ApiKeyPage apiKey={key} />);
 	} catch (error) {
 		if (error instanceof DomainError) return c.html(<ErrorPage message={error.message} />, 400);
@@ -361,6 +399,7 @@ app.post("/account/keys/remove", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account", 303);
 	await deleteApiKey(c.env.DB, user.id, field(await c.req.formData(), "id"));
+	logSecurity("api_key_removed", { userId: user.id });
 	return c.redirect("/account", 303);
 });
 
@@ -368,6 +407,10 @@ app.post("/account/google/remove", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account", 303);
 	const removed = await removeGoogle(c.env.DB, user.id);
+	if (removed) {
+		await endOtherSessions(c, user.id);
+		logSecurity("google_removed", { userId: user.id });
+	}
 	return c.redirect(`/account?google=${removed ? "removed" : "needed"}`, 303);
 });
 
@@ -376,8 +419,8 @@ async function revokeAllGrants(oauth: OAuthHelpers, userId: string): Promise<voi
 	for (const grant of items) await oauth.revokeGrant(grant.id, userId);
 }
 
-app.post("/auth/logout", (c) => {
-	endSession(c);
+app.post("/auth/logout", async (c) => {
+	await endSession(c);
 	return c.redirect("/login");
 });
 
@@ -417,6 +460,7 @@ app.post("/auth/passkey/register/verify", async (c) => {
 	await addPasskey(c.env.DB, user.id, verified.credential, verified.label);
 	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
 	await startSession(c, user.id);
+	logSecurity("account_created", { userId: user.id, method: "passkey" });
 	return c.json({ codes, next: flow.next });
 });
 
@@ -434,9 +478,13 @@ app.post("/auth/passkey/login/verify", async (c) => {
 	const stored = await findPasskey(c.env.DB, response.id);
 	if (!stored) return c.json({ error: "This passkey isn't registered with Indebtio." }, 400);
 	const counter = await verifyAuthentication(c.env, response, flow.challenge, stored);
-	if (counter === null) return c.json({ error: "The passkey could not be verified." }, 400);
+	if (counter === null) {
+		logSecurity("sign_in_failed", { userId: stored.user_id, method: "passkey" });
+		return c.json({ error: "The passkey could not be verified." }, 400);
+	}
 	await touchPasskey(c.env.DB, stored.id, counter);
 	await startSession(c, stored.user_id);
+	logSecurity("signed_in", { userId: stored.user_id, method: "passkey" });
 	return c.json({ next: flow.next });
 });
 
@@ -455,7 +503,7 @@ app.post("/auth/passkey/add/options", async (c) => {
 
 app.post("/auth/passkey/add/verify", async (c) => {
 	const flow = await takeFlow<AddFlow>(c, "add");
-	const userId = await sessionUserId(c);
+	const userId = (await currentUser(c))?.id;
 	if (!flow || flow.userId !== userId)
 		return c.json({ error: "This request expired. Try again." }, 400);
 	const verified = await verifyRegistration(
@@ -465,6 +513,7 @@ app.post("/auth/passkey/add/verify", async (c) => {
 	);
 	if (!verified) return c.json({ error: "The passkey could not be verified." }, 400);
 	await addPasskey(c.env.DB, userId, verified.credential, verified.label);
+	logSecurity("passkey_added", { userId });
 	return c.json({ next: "/account" });
 });
 
@@ -477,11 +526,11 @@ app.post("/auth/recovery", async (c) => {
 	const next = safeNext(field(form, "next"));
 	const userId = await useRecoveryCode(c.env.DB, field(form, "code"));
 	if (!userId) {
-		return c.redirect(
-			`/login?next=${encodeURIComponent(next)}&error=${encodeURIComponent("That recovery code isn't valid or was already used.")}`,
-		);
+		logSecurity("sign_in_failed", { method: "recovery_code" });
+		return loginError(c, "recovery", next);
 	}
 	await startSession(c, userId);
+	logSecurity("signed_in", { userId, method: "recovery_code" });
 	return c.redirect("/account?recovered=1");
 });
 
@@ -499,8 +548,9 @@ type GoogleFlow = {
 /** A Google account nobody has used here yet, until the person says they're new. */
 type GoogleSignUpFlow = { sub: string; next: string };
 
-const loginError = (c: Ctx, message: string, next = "/account") =>
-	c.redirect(`/login?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`, 303);
+function loginError(c: Ctx, error: LoginError, next = "/account") {
+	return c.redirect(`/login?next=${encodeURIComponent(next)}&error=${error}`, 303);
+}
 
 app.get("/auth/google/start", async (c) => {
 	if (!googleEnabled(c.env)) return c.notFound();
@@ -524,9 +574,7 @@ app.get("/auth/google/callback", async (c) => {
 	if (!googleEnabled(c.env)) return c.notFound();
 	const flow = await takeFlow<GoogleFlow>(c, "google");
 	const failed = () =>
-		flow?.connectTo
-			? c.redirect("/account?google=failed")
-			: loginError(c, "Google sign-in didn't complete. Try again.", flow?.next);
+		flow?.connectTo ? c.redirect("/account?google=failed") : loginError(c, "google", flow?.next);
 	const code = c.req.query("code");
 	if (!flow || !code || c.req.query("state") !== flow.state) return failed();
 	let identity;
@@ -539,13 +587,17 @@ app.get("/auth/google/callback", async (c) => {
 	const existing = await findGoogleUser(c.env.DB, identity.sub);
 	if (flow.connectTo) {
 		// Only for whoever started it: they may have signed out or switched accounts since.
-		if ((await sessionUserId(c)) !== flow.connectTo) return failed();
+		if ((await currentUser(c))?.id !== flow.connectTo) return failed();
 		if (existing && existing !== flow.connectTo) return c.redirect("/account?google=taken");
-		if (!existing) await addGoogle(c.env.DB, flow.connectTo, identity.sub);
+		if (!existing) {
+			await addGoogle(c.env.DB, flow.connectTo, identity.sub);
+			logSecurity("google_connected", { userId: flow.connectTo });
+		}
 		return c.redirect("/account?google=connected");
 	}
 	if (existing) {
 		await startSession(c, existing);
+		logSecurity("signed_in", { userId: existing, method: "google" });
 		return c.redirect(flow.next);
 	}
 	// Ask before making an account: someone who signed up with a passkey would
@@ -556,20 +608,22 @@ app.get("/auth/google/callback", async (c) => {
 
 app.post("/auth/google/create", async (c) => {
 	const flow = await takeFlow<GoogleSignUpFlow>(c, "google-sign-up");
-	if (!flow) return loginError(c, "This sign-up expired. Try again.");
+	if (!flow) return loginError(c, "expired");
 	const name = field(await c.req.formData(), "displayName")
 		.trim()
 		.slice(0, 60);
-	if (!name) return loginError(c, "Enter your first name. Try again.", flow.next);
+	if (!name) return loginError(c, "name", flow.next);
 	// A second click on the button signs in to the account the first one made.
 	const existing = await findGoogleUser(c.env.DB, flow.sub);
 	if (existing) {
 		await startSession(c, existing);
+		logSecurity("signed_in", { userId: existing, method: "google" });
 		return c.redirect(flow.next, 303);
 	}
 	const user = await createUser(c.env.DB, name);
 	await addGoogle(c.env.DB, user.id, flow.sub);
 	await startSession(c, user.id);
+	logSecurity("account_created", { userId: user.id, method: "google" });
 	// No recovery codes here: Google has its own account recovery, and this is often
 	// halfway through connecting an assistant. The account page suggests a backup.
 	return c.redirect(flow.next, 303);
@@ -659,6 +713,7 @@ app.post("/authorize", async (c) => {
 			scope: approved.request.scope,
 			props: { userId: user.id },
 		});
+		logSecurity("assistant_connected", { userId: user.id });
 		approved.headers.set("Location", redirectTo);
 		return new Response(null, { status: 302, headers: approved.headers });
 	} catch (error) {

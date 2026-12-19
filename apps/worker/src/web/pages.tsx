@@ -3,7 +3,7 @@ import type { ApiKey } from "../db/api-keys.ts";
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
-import type { User } from "../db/users.ts";
+import type { PasskeyInfo, User } from "../db/users.ts";
 
 // Hono's JSX escapes every interpolated value, which matters on the consent
 // page: client names and scopes come from whoever registered the client.
@@ -457,7 +457,7 @@ const connectedOn = new Intl.DateTimeFormat("en-GB", {
 
 export function AccountPage(props: {
 	user: User;
-	passkeys: number;
+	passkeys: PasskeyInfo[];
 	recoveryCodesLeft: number;
 	google: boolean;
 	canConnectGoogle: boolean;
@@ -471,7 +471,7 @@ export function AccountPage(props: {
 }) {
 	const noCodes = props.recoveryCodesLeft === 0;
 	const low = !noCodes && props.recoveryCodesLeft <= 2;
-	const onlyGoogle = props.google && props.passkeys === 0 && noCodes;
+	const onlyGoogle = props.google && props.passkeys.length === 0 && noCodes;
 	return (
 		<Layout
 			title="Your account"
@@ -489,7 +489,7 @@ export function AccountPage(props: {
 			<ErrorSlot message={props.error} />
 			<Row id="signin-title" title="Sign-in methods">
 				<dl class="facts">
-					<Fact name="Passkeys" value={props.passkeys} />
+					<Fact name="Passkeys" value={props.passkeys.length} />
 					{props.google && <Fact name="Google" value="connected" />}
 					<Fact
 						name="Unused recovery codes"
@@ -503,6 +503,28 @@ export function AccountPage(props: {
 						case you lose your Google account.
 					</p>
 				)}
+				{props.passkeys.map((passkey) => {
+					const name = passkey.label ?? "Passkey";
+					const added = connectedOn.format(new Date(passkey.created_at));
+					return (
+						<form class="item" method="post" action="/account/passkeys/remove">
+							<input type="hidden" name="id" value={passkey.id} />
+							<p>
+								<strong>{name}</strong>
+								<br />
+								<span class="hint">
+									Added {added} ·{" "}
+									{passkey.last_used_at
+										? `last used ${connectedOn.format(new Date(passkey.last_used_at))}`
+										: "not used since"}
+								</span>
+							</p>
+							<button type="submit" class="secondary" aria-label={`Remove ${name}, added ${added}`}>
+								Remove
+							</button>
+						</form>
+					);
+				})}
 				<div class="actions">
 					<button type="button" class="secondary" data-passkey-add>
 						Add a passkey on this device
@@ -535,6 +557,17 @@ export function AccountPage(props: {
 						</button>
 					</form>
 				</details>
+			</Row>
+			<Row
+				id="devices-title"
+				title="Lost a device?"
+				about="Remove its passkey above, which also signs you out on all other devices. Or just sign out everywhere else. Assistants and API keys stay connected; remove those below."
+			>
+				<form method="post" action="/account/sign-out-others">
+					<button type="submit" class="secondary">
+						Sign out everywhere else
+					</button>
+				</form>
 			</Row>
 			<Row id="assistants-title" title="Connected assistants">
 				{props.assistants.length === 0 ? (

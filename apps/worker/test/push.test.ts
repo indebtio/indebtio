@@ -84,7 +84,7 @@ it("signs VAPID tokens for the push service, and forgets subscriptions that are 
 	const user = await createUser(env.DB, "Push");
 	const browser = await browserKeys();
 	await saveSubscription(env.DB, user.id, {
-		endpoint: "https://push.example/send/abc",
+		endpoint: "https://fcm.googleapis.com/send/abc",
 		keys: browser.subscription,
 	});
 
@@ -117,7 +117,7 @@ it("signs VAPID tokens for the push service, and forgets subscriptions that are 
 	expect(k).toBe(vapidPublicKey(env.VAPID_PRIVATE_JWK));
 	const [header, claims, signature] = jwt!.split(".");
 	expect(JSON.parse(new TextDecoder().decode(fromBase64url(claims!)))).toMatchObject({
-		aud: "https://push.example",
+		aud: "https://fcm.googleapis.com",
 		sub: "mailto:conduct@indebt.io",
 	});
 	const publicKey = await crypto.subtle.importKey(
