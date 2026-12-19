@@ -417,6 +417,10 @@ export function registerDebtTools(server: McpServer): void {
 				...debtRef,
 				message: z.string().max(1000).optional(),
 				plan: z.enum(["accept", "decline"]).optional(),
+				planId: z
+					.string()
+					.optional()
+					.describe("Needed with plan: the id of the proposed plan the user saw"),
 				resolveDispute: z.boolean().optional(),
 				confirmDuplicate,
 			}),

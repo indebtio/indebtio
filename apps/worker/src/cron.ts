@@ -4,7 +4,7 @@
  * exchange rates, retries webhooks and clears out expired sessions. Users are told with push notifications.
  */
 import { cleanUp } from "./core/limits.ts";
-import { notifyUser, pushConfig } from "./core/push.ts";
+import { notifyUsers, pushConfig } from "./core/push.ts";
 import { updateRates } from "./core/rates.ts";
 import { groupDue, runDueReminders } from "./core/reminders.ts";
 import { runWebhooks } from "./core/webhooks.ts";
@@ -14,12 +14,12 @@ export async function runCron(env: Env, now = new Date()): Promise<void> {
 	const config = pushConfig(env);
 	const reminders = async () => {
 		const due = await runDueReminders(env.DB, now);
-		await Promise.all(groupDue(due).map((d) => notifyUser(env.DB, config, d.userId, d.message)));
+		await notifyUsers(env.DB, config, groupDue(due));
 		if (due.length) console.log(`reminders: ${due.length} due`);
 	};
 	const retention = async () => {
 		const { deleted, notices } = await runRetention(env.DB, now);
-		await Promise.all(notices.map((n) => notifyUser(env.DB, config, n.userId, n.message)));
+		await notifyUsers(env.DB, config, notices);
 		if (deleted) console.log(`retention: ${deleted} debts deleted`);
 	};
 	const rates = async () => {
