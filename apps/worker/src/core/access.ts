@@ -148,7 +148,26 @@ export async function checkCode(
 	token: string,
 	code: string,
 ): Promise<CodeCheck> {
-	if (isLocked(access)) return "locked";
+	// Every attempt is counted before the code is compared, in one statement.
+	// Counting afterwards would let guesses sent at the same moment all through.
+	const now = new Date();
+	const attempt = await db
+		.prepare(
+			// An expired lock starts a fresh count.
+			`UPDATE debt_access SET
+			   failed_attempts = CASE WHEN locked_until IS NULL THEN (failed_attempts + 1) % ?2 ELSE 1 END,
+			   locked_until = CASE WHEN locked_until IS NULL AND failed_attempts + 1 >= ?2 THEN ?3 END
+			 WHERE id = ?1 AND (locked_until IS NULL OR locked_until <= ?4)
+			 RETURNING locked_until`,
+		)
+		.bind(
+			access.id,
+			MAX_FAILED_ATTEMPTS,
+			new Date(now.getTime() + LOCK_MINUTES * 60_000).toISOString(),
+			now.toISOString(),
+		)
+		.first<{ locked_until: string | null }>();
+	if (!attempt) return "locked";
 	const digits = code.replace(/\D/g, "");
 	if (digits.length === 6 && (await codeHash(token, digits)) === access.code_hash) {
 		await db
@@ -157,16 +176,5 @@ export async function checkCode(
 			.run();
 		return "ok";
 	}
-	// An expired lock starts a fresh count.
-	const failed = (access.locked_until ? 0 : access.failed_attempts) + 1;
-	const lock = failed >= MAX_FAILED_ATTEMPTS;
-	await db
-		.prepare("UPDATE debt_access SET failed_attempts = ?, locked_until = ? WHERE id = ?")
-		.bind(
-			lock ? 0 : failed,
-			lock ? new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString() : null,
-			access.id,
-		)
-		.run();
-	return lock ? "locked" : "wrong";
+	return attempt.locked_until ? "locked" : "wrong";
 }

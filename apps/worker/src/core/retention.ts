@@ -9,14 +9,28 @@ import type { PushMessage } from "./push.ts";
 /** How long before automatic deletion the user is told. */
 export const NOTICE_DAYS = 30;
 
-/** Deletes a debt for good, with its payments, messages, reminders and page. */
+/**
+ * Deletes a debt for good, with its payments, messages, reminders and page. Not
+ * while an abuse report is waiting: that would remove what the operator has to read.
+ */
 export async function deleteDebt(
 	db: D1Database,
 	userId: string,
 	debtId: string,
 ): Promise<DebtWithBalance> {
 	const debt = await getDebt(db, userId, debtId);
-	await db.prepare("DELETE FROM debts WHERE id = ? AND user_id = ?").bind(debt.id, userId).run();
+	const deleted = await db
+		.prepare(
+			`DELETE FROM debts WHERE id = ? AND user_id = ?
+			   AND (abuse_reported_at IS NULL OR abuse_reviewed_at IS NOT NULL) RETURNING id`,
+		)
+		.bind(debt.id, userId)
+		.first();
+	if (!deleted) {
+		throw new DomainError(
+			"The other person reported this debt's notes, and Indebtio hasn't reviewed the report yet. It can be deleted after the review.",
+		);
+	}
 	return debt;
 }
 

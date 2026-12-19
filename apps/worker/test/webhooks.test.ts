@@ -101,7 +101,7 @@ it("sends only the chosen events, and never twice when two runs overlap", async 
 		).bind(`n-${t.id}`, `r-${t.id}`, t.debt.id),
 	]);
 	const counts = await Promise.all([t.deliver(), t.deliver()]);
-	expect(counts.sort()).toEqual([0, 1]);
+	expect(counts.sort((a, b) => a - b)).toEqual([0, 1]);
 	expect(JSON.parse(t.sent[0]!.body).data.nudgeId).toBe(`n-${t.id}`);
 });
 

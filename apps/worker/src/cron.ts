@@ -1,11 +1,12 @@
 /**
  * The scheduled job (every 15 minutes, see cloudflare.config.ts): fires due
  * reminders, deletes closed debts whose retention period is over, fetches
- * exchange rates and retries webhooks. Users are told with push notifications.
+ * exchange rates, retries webhooks and clears out expired sessions. Users are told with push notifications.
  */
+import { cleanUp } from "./core/limits.ts";
 import { notifyUser, pushConfig } from "./core/push.ts";
 import { updateRates } from "./core/rates.ts";
-import { runDueReminders } from "./core/reminders.ts";
+import { groupDue, runDueReminders } from "./core/reminders.ts";
 import { runWebhooks } from "./core/webhooks.ts";
 import { runRetention } from "./core/retention.ts";
 
@@ -13,7 +14,7 @@ export async function runCron(env: Env, now = new Date()): Promise<void> {
 	const config = pushConfig(env);
 	const reminders = async () => {
 		const due = await runDueReminders(env.DB, now);
-		await Promise.all(due.map((d) => notifyUser(env.DB, config, d.userId, d.message)));
+		await Promise.all(groupDue(due).map((d) => notifyUser(env.DB, config, d.userId, d.message)));
 		if (due.length) console.log(`reminders: ${due.length} due`);
 	};
 	const retention = async () => {
@@ -35,6 +36,7 @@ export async function runCron(env: Env, now = new Date()): Promise<void> {
 		reminders().finally(webhooks),
 		retention(),
 		rates(),
+		cleanUp(env.DB, now),
 	])) {
 		if (job.status === "rejected") console.error("cron job failed", job.reason);
 	}

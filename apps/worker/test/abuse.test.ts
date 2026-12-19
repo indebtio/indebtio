@@ -94,7 +94,7 @@ it("alerts the operator's devices, without saying who or what", async () => {
 		new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer),
 	);
 	await saveSubscription(env.DB, env.OPERATOR_USER_ID, {
-		endpoint: "https://push.example/operator",
+		endpoint: "https://fcm.googleapis.com/fcm/send/operator",
 		keys: { p256dh, auth: base64url(crypto.getRandomValues(new Uint8Array(16))) },
 	});
 	const t = await setUp();
@@ -119,7 +119,7 @@ it("alerts the operator's devices, without saying who or what", async () => {
 	});
 	await browser.fetch(`${path}/message`, post({ message: "Hi" }));
 	await browser.fetch(`${path}/abuse`, post({ reason: "Rude" }));
-	await vi.waitFor(() => expect(pushed).toEqual(["https://push.example/operator"]));
+	await vi.waitFor(() => expect(pushed).toEqual(["https://fcm.googleapis.com/fcm/send/operator"]));
 });
 
 // --- /admin behind Cloudflare Access ---------------------------------------

@@ -143,6 +143,38 @@ export async function removeGoogle(db: D1Database, userId: string): Promise<bool
 	return meta.changes > 0;
 }
 
+export interface PasskeyInfo {
+	id: string;
+	label: string | null;
+	created_at: string;
+	last_used_at: string | null;
+}
+
+/** For the account page. */
+export async function listPasskeys(db: D1Database, userId: string): Promise<PasskeyInfo[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT id, label, created_at, last_used_at FROM credentials
+			 WHERE type = 'passkey' AND user_id = ? ORDER BY created_at DESC`,
+		)
+		.bind(userId)
+		.all<PasskeyInfo>();
+	return results;
+}
+
+/** Removes a passkey, for example of a lost phone. Like removeGoogle, never the only way in. */
+export async function removePasskey(db: D1Database, userId: string, id: string): Promise<boolean> {
+	const { meta } = await db
+		.prepare(
+			`DELETE FROM credentials WHERE id = ?2 AND user_id = ?1 AND type = 'passkey' AND EXISTS (
+			   SELECT 1 FROM credentials WHERE user_id = ?1 AND id <> ?2
+			     AND (type IN ('passkey', 'google') OR (type = 'recovery_code' AND used_at IS NULL)))`,
+		)
+		.bind(userId, id)
+		.run();
+	return meta.changes > 0;
+}
+
 /** Makes browsers forget which assistants this user approved. */
 export async function forgetConsents(db: D1Database, userId: string): Promise<void> {
 	await db

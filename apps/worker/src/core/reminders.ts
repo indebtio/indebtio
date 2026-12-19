@@ -617,6 +617,28 @@ export async function runDueReminders(db: D1Database, now = NOW()): Promise<Due[
 	return notifications;
 }
 
+/** Notifications one user gets per run. With more due, a single one says how many. */
+const MAX_SEPARATE = 3;
+
+/** Keeps one user with many reminders from using up the requests a cron run can make. */
+export function groupDue(due: Due[]): Due[] {
+	const byUser = Map.groupBy(due, (d) => d.userId);
+	return [...byUser].flatMap(([userId, list]) =>
+		list.length <= MAX_SEPARATE
+			? list
+			: [
+					{
+						userId,
+						message: {
+							title: `${list.length} reminders are due`,
+							body: "Ask your assistant what's new.",
+							tag: "reminders",
+						},
+					},
+				],
+	);
+}
+
 /** Without a next time, the reminder has ended. */
 function setNext(db: D1Database, id: string, nextAt: string | null, occurrence: number, now: Date) {
 	return db

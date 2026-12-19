@@ -24,6 +24,18 @@ export interface PushMessage {
 	tag?: string;
 }
 
+/** Browsers' push services. Anything else would let an account point our requests at any server. */
+const PUSH_HOSTS = [
+	/^(fcm|android)\.googleapis\.com$/,
+	/^[\w-]+\.google\.com$/,
+	/\.push\.services\.mozilla\.com$/,
+	/\.push\.apple\.com$/,
+	/\.notify\.windows\.com$/,
+];
+/** A new device beyond this replaces the one added longest ago. */
+export const MAX_DEVICES = 5;
+const TIMEOUT_MS = 10_000;
+
 const encoder = new TextEncoder();
 
 function concat(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
@@ -181,6 +193,8 @@ export async function notifyUser(
 			try {
 				const response = await (config.fetch ?? fetch)(subscription.endpoint, {
 					method: "POST",
+					redirect: "manual",
+					signal: AbortSignal.timeout(TIMEOUT_MS),
 					headers: {
 						Authorization: await vapidAuthorization(
 							config.privateJwk,
@@ -219,20 +233,31 @@ export async function saveSubscription(
 	input: { endpoint: string; keys: { p256dh: string; auth: string } },
 ): Promise<void> {
 	const endpoint = new URL(input.endpoint);
-	if (endpoint.protocol !== "https:") throw new Error("Push endpoints use https");
+	const known = PUSH_HOSTS.some((host) => host.test(endpoint.hostname));
+	if (endpoint.protocol !== "https:" || endpoint.port || !known) {
+		throw new Error("Not a browser's push service");
+	}
 	if (
 		fromBase64url(input.keys.p256dh).length !== 65 ||
 		fromBase64url(input.keys.auth).length < 16
 	) {
 		throw new Error("Invalid subscription keys");
 	}
-	await db
-		.prepare(
-			`INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)
-			 ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
-		)
-		.bind(randomId(), userId, endpoint.toString(), input.keys.p256dh, input.keys.auth)
-		.run();
+	await db.batch([
+		db
+			.prepare(
+				`INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?, ?)
+				 ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
+			)
+			.bind(randomId(), userId, endpoint.toString(), input.keys.p256dh, input.keys.auth),
+		db
+			.prepare(
+				`DELETE FROM push_subscriptions WHERE user_id = ?1 AND endpoint <> ?2 AND id NOT IN (
+				   SELECT id FROM push_subscriptions WHERE user_id = ?1 AND endpoint <> ?2
+				   ORDER BY created_at DESC, rowid DESC LIMIT ${MAX_DEVICES - 1})`,
+			)
+			.bind(userId, endpoint.toString()),
+	]);
 }
 
 export async function removeSubscription(db: D1Database, userId: string, endpoint: string) {

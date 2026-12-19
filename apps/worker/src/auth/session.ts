@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { signToken, verifyToken } from "../crypto.ts";
+import { randomId, signToken, verifyToken } from "../crypto.ts";
+import type { User } from "../db/users.ts";
 
 const SESSION_COOKIE = "__Host-indebtio-session";
 const FLOW_COOKIE = "__Host-indebtio-flow";
@@ -15,21 +16,43 @@ type Ctx = Context<any>;
 const secret = (c: Ctx): string => (c.env as Env).SESSION_SECRET;
 
 export async function startSession(c: Ctx, userId: string): Promise<void> {
-	const token = await signToken(secret(c), "session", { uid: userId }, SESSION_TTL);
+	const id = randomId();
+	await (c.env as Env).DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)")
+		.bind(id, userId, new Date(Date.now() + SESSION_TTL * 1000).toISOString())
+		.run();
+	const token = await signToken(secret(c), "session", { sid: id }, SESSION_TTL);
 	setCookie(c, SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_TTL });
 }
 
-export async function sessionUserId(c: Ctx): Promise<string | null> {
-	const data = await verifyToken<{ uid: string }>(
-		secret(c),
-		"session",
-		getCookie(c, SESSION_COOKIE),
-	);
-	return data?.uid ?? null;
+async function sessionId(c: Ctx): Promise<string | null> {
+	const cookie = getCookie(c, SESSION_COOKIE);
+	const data = await verifyToken<{ sid?: string }>(secret(c), "session", cookie);
+	return data?.sid ?? null;
 }
 
-export function endSession(c: Ctx): void {
+/** Who is signed in. Null once the session was ended, whoever still has the cookie. */
+export async function currentUser(c: Ctx): Promise<User | null> {
+	const id = await sessionId(c);
+	if (!id) return null;
+	return (c.env as Env).DB.prepare(
+		`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+		 WHERE s.id = ? AND s.expires_at > ?`,
+	)
+		.bind(id, new Date().toISOString())
+		.first<User>();
+}
+
+export async function endSession(c: Ctx): Promise<void> {
+	const id = await sessionId(c);
+	if (id) await (c.env as Env).DB.prepare("DELETE FROM sessions WHERE id = ?").bind(id).run();
 	deleteCookie(c, SESSION_COOKIE, cookieOptions);
+}
+
+/** Signs the user out everywhere except in this browser. */
+export async function endOtherSessions(c: Ctx, userId: string): Promise<void> {
+	await (c.env as Env).DB.prepare("DELETE FROM sessions WHERE user_id = ? AND id <> ?")
+		.bind(userId, (await sessionId(c)) ?? "")
+		.run();
 }
 
 /**
@@ -50,7 +73,9 @@ export async function takeFlow<T>(c: Ctx, kind: string): Promise<T | null> {
 
 /** Only same-site relative paths are allowed as post-sign-in destinations. */
 export function safeNext(next: string | null | undefined): string {
-	if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\"))
-		return "/account";
-	return next;
+	if (!next?.startsWith("/")) return "/account";
+	// Parsed as browsers do: they drop tabs and newlines and read "\\" as "/", so
+	// "/<tab>/evil.example" would leave the site.
+	const here = "https://here.invalid";
+	return URL.canParse(next, here) && new URL(next, here).origin === here ? next : "/account";
 }

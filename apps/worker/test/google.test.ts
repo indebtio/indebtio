@@ -120,7 +120,7 @@ it("doesn't connect Google once the person has signed out", async () => {
 it("returns to the sign-in page when Google's answer can't be trusted", async () => {
 	const failed = async (response: Promise<Response>) => {
 		const location = (await response).headers.get("Location");
-		expect(location).toContain("/login?next=%2Faccount&error=Google%20sign-in%20didn");
+		expect(location).toContain("/login?next=%2Faccount&error=google");
 	};
 	for (const claims of [
 		{ sub: "x", aud: "another-client" },

@@ -4,6 +4,8 @@ import OAuthProvider, {
 } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
+import { logSecurity } from "./auth/log.ts";
+import { mayRegister } from "./core/limits.ts";
 import { runCron } from "./cron.ts";
 import { createServer, type AuthProps } from "./mcp/server.ts";
 import { app } from "./web/app.tsx";
@@ -42,12 +44,26 @@ const provider = new OAuthProvider<Env>({
 });
 
 export default {
-	fetch(request, env, ctx) {
+	async fetch(request, env, ctx) {
 		// www.indebt.io (and any other alias) permanently redirects to the canonical host.
 		const url = new URL(request.url);
 		if (url.hostname === `www.${publicUrl.hostname}`) {
 			url.hostname = publicUrl.hostname;
 			return Response.redirect(url.toString(), 301);
+		}
+		// The provider answers this itself, before the Hono app and its limits.
+		if (url.pathname === "/oauth/register" && request.method === "POST") {
+			const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+			if (!(await mayRegister(env, ip))) {
+				logSecurity("registration_refused");
+				return Response.json(
+					{
+						error: "temporarily_unavailable",
+						error_description: "Too many registrations. Try again later.",
+					},
+					{ status: 429, headers: { "Retry-After": "3600", "Cache-Control": "no-store" } },
+				);
+			}
 		}
 		return provider.fetch(request, env, ctx);
 	},

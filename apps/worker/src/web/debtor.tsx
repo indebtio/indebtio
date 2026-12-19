@@ -41,6 +41,7 @@ import {
 	type PlanInterval,
 	type PlanRow,
 } from "../core/thread.ts";
+import { logSecurity } from "../auth/log.ts";
 import { signToken, verifyToken } from "../crypto.ts";
 import { getUser, type User } from "../db/users.ts";
 import { Layout, Row } from "./pages.tsx";
@@ -183,6 +184,7 @@ debtor.post("/:token/code", async (c) => {
 		});
 		return c.redirect(`/d/${loaded.token}?done=unlocked#answer`, 303);
 	}
+	if (check === "locked") logSecurity("debt_code_locked", { debtId: loaded.debt.id });
 	const access = (await findAccess(c.env.DB, loaded.token)) ?? loaded.access;
 	const left = MAX_FAILED_ATTEMPTS - access.failed_attempts;
 	const codeError =
@@ -206,7 +208,13 @@ debtor.post("/:token/:action", async (c) => {
 		switch (action) {
 			case "acknowledge":
 				if (values.confirm !== "yes") throw new DomainError("Tick the box to confirm.");
-				await acknowledge(db, debt, values.fullName ?? "", confirmWording(debt));
+				await acknowledge(
+					db,
+					debt,
+					values.fullName ?? "",
+					confirmWording(debt),
+					Number(values.balance || NaN),
+				);
 				break;
 			case "payment":
 				await reportPayment(db, debt, {
@@ -474,6 +482,7 @@ function DebtPage(props: PageProps) {
 								recorded.
 							</p>
 							{errorFor("acknowledge")}
+							<input type="hidden" name="balance" value={balance} />
 							<div class="field">
 								<label for="fullName">Your full name</label>
 								<input

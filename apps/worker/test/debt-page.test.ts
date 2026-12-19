@@ -86,7 +86,7 @@ it("lets the debtor answer, and the creditor sees it in the briefing", async () 
 	expect(await bad.text()).toContain("more than what");
 
 	for (const [action, fields] of [
-		["acknowledge", { fullName: "Tom Walsh", confirm: "yes" }],
+		["acknowledge", { fullName: "Tom Walsh", confirm: "yes", balance: "20000" }],
 		["payment", { amount: "50", paidOn: "2026-12-10", note: "Bank transfer" }],
 		["plan", { installment: "50", interval: "monthly", startOn: "2099-01-01" }],
 		["message", { message: "I'll pay the rest monthly." }],
