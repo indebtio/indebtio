@@ -11,7 +11,7 @@ Indebtio is **not** a debt collector. It keeps records and helps people remind e
 - **Private:** debtors are stored by display name only, data stays in the EU, closed debts are deleted automatically.
 - **Open source:** AGPL-3.0. Self-host it on your own Cloudflare account.
 
-> Status: early development. Milestone 1 (sign-in and the MCP connection) is in place; debts, reminders and the debtor page come next.
+> Status: live at [indebt.io](https://indebt.io). Debts, payments, plans, reminders, the debtor page, the REST API, webhooks and the [SDK and command line](https://indebtio.com/docs) all work.
 
 ## Quick start (local development)
 
@@ -29,12 +29,11 @@ Connect an MCP client to `http://localhost:5173/mcp`. To try the tools by hand, 
 
 | Path | What it is |
 | --- | --- |
-| `apps/worker` | The app at indebt.io: MCP server, OAuth, sign-in pages, and later the debtor pages and cron jobs |
-| `apps/site` | The landing page at indebtio.com (Astro) |
+| `apps/worker` | The app at indebt.io: MCP server, OAuth, sign-in and debtor pages, REST API, webhooks and cron jobs |
+| `apps/site` | The landing page and docs at indebtio.com (Astro), and the uptime check |
+| `packages/sdk` | The TypeScript client and `indebtio` command line, on npm as `@indebtio/sdk` |
 | `packages/brand` | Design tokens, fonts and shared styles used by both |
 | `scripts/` | Developer scripts such as `setup.mjs` |
-
-The docs, shared domain logic (`packages/core`) and the SDK/CLI (`packages/sdk`) arrive in later milestones.
 
 ## Contributing
 

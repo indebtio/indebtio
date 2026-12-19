@@ -1,17 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, expect, it } from "vite-plus/test";
 import { addInterval, today } from "../src/core/dates.ts";
-import { createDebt, getDebt, updateDebt } from "../src/core/debts.ts";
-import {
-	latestAcknowledgments,
-	limitation,
-	runLimitationWarnings,
-} from "../src/core/limitation.ts";
 import { convertMinor, parseRates, ratesOn, saveRates, updateRates } from "../src/core/rates.ts";
-import { createUser, updateUser } from "../src/db/users.ts";
 import { callTool, connectSession, toolError } from "./helpers.ts";
 
-const links = { baseUrl: "http://localhost:5173", key: env.LINK_KEY };
 const now = today("UTC");
 const daily = (date: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <gesmes:Envelope><gesmes:subject>Reference rates</gesmes:subject><Cube>
@@ -133,68 +125,4 @@ it("records payments in another currency and totals in the home currency", async
 	const { debts } = await callTool(token, "list_debts", {});
 	const tom = debts.find((d: { counterpartyName: string }) => d.counterpartyName === "Tom");
 	expect(tom.homeBalance).toMatchObject({ amount: "66.67", currency: "EUR" });
-});
-
-/** A debt under Danish rules that gets too old to claim in `days` days. */
-async function oldDebt(days: number) {
-	const { id } = await createUser(env.DB, "Maja");
-	const user = (await updateUser(env.DB, id, {
-		home_currency: "DKK",
-		country: "DK",
-		timezone: "UTC",
-	}))!;
-	const lentOn = addInterval(addInterval(now, "day", days), "month", -36);
-	const { debt } = await createDebt(
-		env.DB,
-		user,
-		{ direction: "owed_to_me", counterpartyName: "Tom", amount: "500", lentOn },
-		links,
-	);
-	const warned = async () =>
-		(await runLimitationWarnings(env.DB)).filter((w) => w.userId === user.id).length;
-	return { user, debt, lentOn, warned };
-}
-
-it("warns at 90 and 30 days before a Danish debt may be too old", async () => {
-	const early = await oldDebt(200);
-	expect(await early.warned()).toBe(0);
-
-	const t = await oldDebt(80);
-	const estimate = limitation(await getDebt(env.DB, t.user.id, t.debt.id), null, "UTC")!;
-	expect(estimate.warn).toBe(true);
-	expect(estimate.disclaimer).toContain("not legal advice");
-	expect(await t.warned()).toBe(1);
-	expect(await t.warned()).toBe(0);
-
-	// Already within 30 days: one warning, not both.
-	const late = await oldDebt(20);
-	expect(await late.warned()).toBe(1);
-	expect(await late.warned()).toBe(0);
-});
-
-it("starts the period again when they confirm the debt, and when the due date moves", async () => {
-	const t = await oldDebt(20);
-	expect(await t.warned()).toBe(1);
-	await updateDebt(env.DB, t.user, t.debt.id, { dueOn: addInterval(now, "day", 30) });
-	const moved = await getDebt(env.DB, t.user.id, t.debt.id);
-	expect(limitation(moved, null, "UTC")!.warn).toBe(false);
-	expect(await t.warned()).toBe(0);
-
-	const other = await oldDebt(20);
-	await env.DB.prepare(
-		"INSERT INTO debt_events (debt_id, type, actor, payload) VALUES (?, 'acknowledged', 'debtor', '{}')",
-	)
-		.bind(other.debt.id)
-		.run();
-	const at = (await latestAcknowledgments(env.DB, other.user.id)).get(other.debt.id)!;
-	const debt = await getDebt(env.DB, other.user.id, other.debt.id);
-	expect(limitation(debt, at, "UTC")!.estimatedDate).toBe(addInterval(now, "month", 36));
-	expect(await other.warned()).toBe(0);
-});
-
-it("says nothing about countries without a pack, or money the user owes", async () => {
-	const { user, debt } = await oldDebt(20);
-	const row = await getDebt(env.DB, user.id, debt.id);
-	expect(limitation({ ...row, country: "IE" }, null)).toBeNull();
-	expect(limitation({ ...row, direction: "owed_by_me" }, null)).toBeNull();
 });

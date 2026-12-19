@@ -88,7 +88,6 @@ it("runs a debt from start to finish, with answers that match the OpenAPI schema
 	await run("listReminders");
 	const briefing = await run("getBriefing");
 	expect(briefing.paymentsToConfirm).toHaveLength(1);
-	expect(briefing.limitationWarnings).toHaveLength(1);
 	// Polling the API doesn't use up the assistant's news.
 	const user = env.DB.prepare("SELECT briefing_seen_at AS at FROM users WHERE id = ?").bind(userId);
 	expect(await user.first("at")).toBeNull();

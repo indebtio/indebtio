@@ -89,16 +89,12 @@ export async function acknowledge(
 	requireOpen(debt);
 	const name = text(fullName, "full name", 120);
 	if (!name.includes(" ")) throw new DomainError("Write your full name, first and last.");
-	await db.batch([
-		// The limitation period may start again, so its warnings do too (limitation.ts).
-		db.prepare("UPDATE debts SET limitation_warned = NULL WHERE id = ?").bind(debt.id),
-		event(db, debt.id, "acknowledged", "debtor", {
-			fullName: name,
-			balanceMinor: balanceMinor(debt),
-			currency: debt.currency,
-			wording,
-		}),
-	]);
+	await event(db, debt.id, "acknowledged", "debtor", {
+		fullName: name,
+		balanceMinor: balanceMinor(debt),
+		currency: debt.currency,
+		wording,
+	}).run();
 }
 
 export async function dispute(

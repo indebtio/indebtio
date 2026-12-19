@@ -213,13 +213,6 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 			`The user owes: ${[...overdueByMe, ...dueByMe].map((d) => `${d.counterpartyName} ${d.balance} (due ${d.dueOn})`).join("; ")}. Mention it gently.`,
 		);
 	}
-	for (const d of briefing.limitationWarnings) {
-		steps.push(
-			d.daysLeft >= 0
-				? `The debt with ${d.counterpartyName} (${d.balance}) may be too old to claim after about ${d.estimatedDate} (${d.basis} ${d.disclaimer}) Tell the user, always saying it's an estimate and not legal advice. If they want to keep it open, suggest a friendly message asking ${d.counterpartyName} to confirm the amount on the debt page ("That's right"), without mentioning deadlines. For anything more, they should ask a lawyer.`
-				: `The debt with ${d.counterpartyName} (${d.balance}) may already be too old to claim, since about ${d.estimatedDate} (${d.basis} ${d.disclaimer}) If you haven't already, tell the user calmly, saying it's an estimate and not legal advice. They can still ask to be paid back, or close it.`,
-		);
-	}
 	if (briefing.deletingSoon.length) {
 		steps.push(
 			`Closed debts that will be deleted automatically: ${briefing.deletingSoon.map((d) => `${d.counterpartyName} (on ${d.deletesOn})`).join("; ")}. Mention it once, and offer a copy (export_data) or to keep closed debts longer (update_account, retentionMonths).`,

@@ -33,10 +33,6 @@ pnpm test
 - **Tests run in the real Workers runtime** (`@cloudflare/vitest-plugin`). Add tests next to the feature you change.
 - **Database changes** are new files in `apps/worker/migrations/` (`pnpm --filter @indebtio/worker db:migration <name>`). Never edit a migration that has been merged.
 
-## Country packs
-
-Country rules (for example, limitation periods) can be contributed by pull request. Cite the legal sources for every value. New packs are marked "community, unverified" until a lawyer or a second reviewer from that country checks them.
-
 ## Security
 
 Don't open public issues for vulnerabilities. See [SECURITY.md](SECURITY.md).

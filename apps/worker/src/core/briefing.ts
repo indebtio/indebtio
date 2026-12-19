@@ -8,7 +8,6 @@ import { addInterval, today } from "./dates.ts";
 import { balanceMinor, listDebts } from "./debts.ts";
 import { eventView, type EventRow } from "./events.ts";
 import { homeConverter } from "./home.ts";
-import { latestAcknowledgments, limitation } from "./limitation.ts";
 import { formatMoney, toDecimal } from "./money.ts";
 import { paymentView, type PaymentRow } from "./payments.ts";
 import { dueNudges } from "./reminders.ts";
@@ -37,57 +36,55 @@ export async function getBriefing(
 	const day = today(user.timezone);
 	const soon = addInterval(day, "day", 7);
 
-	const [debts, news, messages, pending, proposed, remindersDue, deletingSoon, acknowledged] =
-		await Promise.all([
-			listDebts(db, user.id, { status: "open" }),
-			db
-				.prepare(
-					`SELECT e.*, d.counterparty_name, d.currency FROM debt_events e JOIN debts d ON d.id = e.debt_id
+	const [debts, news, messages, pending, proposed, remindersDue, deletingSoon] = await Promise.all([
+		listDebts(db, user.id, { status: "open" }),
+		db
+			.prepare(
+				`SELECT e.*, d.counterparty_name, d.currency FROM debt_events e JOIN debts d ON d.id = e.debt_id
 				 WHERE d.user_id = ? AND e.type IN (${NEWS.map(() => "?").join(", ")})
 				   AND e.created_at > ? ORDER BY e.id LIMIT 100`,
-				)
-				.bind(user.id, ...NEWS, since ?? "")
-				.all<EventRow & { counterparty_name: string; currency: string }>(),
-			db
-				.prepare(
-					`SELECT m.debt_id, m.kind, m.body, m.created_at, d.counterparty_name FROM messages m
+			)
+			.bind(user.id, ...NEWS, since ?? "")
+			.all<EventRow & { counterparty_name: string; currency: string }>(),
+		db
+			.prepare(
+				`SELECT m.debt_id, m.kind, m.body, m.created_at, d.counterparty_name FROM messages m
 				 JOIN debts d ON d.id = m.debt_id
 				 WHERE d.user_id = ? AND m.author = 'debtor' AND m.created_at > ? ORDER BY m.created_at LIMIT 50`,
-				)
-				.bind(user.id, since ?? "")
-				.all<{
-					debt_id: string;
-					kind: string;
-					body: string;
-					created_at: string;
-					counterparty_name: string;
-				}>(),
-			db
-				.prepare(
-					`SELECT p.*, d.counterparty_name, d.currency AS debt_currency FROM payments p JOIN debts d ON d.id = p.debt_id
+			)
+			.bind(user.id, since ?? "")
+			.all<{
+				debt_id: string;
+				kind: string;
+				body: string;
+				created_at: string;
+				counterparty_name: string;
+			}>(),
+		db
+			.prepare(
+				`SELECT p.*, d.counterparty_name, d.currency AS debt_currency FROM payments p JOIN debts d ON d.id = p.debt_id
 				 WHERE d.user_id = ? AND p.status = 'pending' ORDER BY p.created_at`,
-				)
-				.bind(user.id)
-				.all<PaymentRow & { counterparty_name: string; debt_currency: string }>(),
-			db
-				.prepare(
-					`SELECT p.debt_id, p.installment_minor, p.interval, p.start_on, d.counterparty_name, d.currency
+			)
+			.bind(user.id)
+			.all<PaymentRow & { counterparty_name: string; debt_currency: string }>(),
+		db
+			.prepare(
+				`SELECT p.debt_id, p.installment_minor, p.interval, p.start_on, d.counterparty_name, d.currency
 				 FROM payment_plans p JOIN debts d ON d.id = p.debt_id
 				 WHERE d.user_id = ? AND p.status = 'proposed' AND d.status IN ('open', 'disputed')`,
-				)
-				.bind(user.id)
-				.all<{
-					debt_id: string;
-					installment_minor: number;
-					interval: string;
-					start_on: string;
-					counterparty_name: string;
-					currency: string;
-				}>(),
-			dueNudges(db, links, user.id),
-			listDeletingSoon(db, user.id),
-			latestAcknowledgments(db, user.id),
-		]);
+			)
+			.bind(user.id)
+			.all<{
+				debt_id: string;
+				installment_minor: number;
+				interval: string;
+				start_on: string;
+				counterparty_name: string;
+				currency: string;
+			}>(),
+		dueNudges(db, links, user.id),
+		listDeletingSoon(db, user.id),
+	]);
 
 	// Totals per currency for open debts, both ways.
 	const totals = new Map<string, { owedToMe: number; owedByMe: number }>();
@@ -172,11 +169,6 @@ export async function getBriefing(
 						leftOut,
 					}
 				: null,
-		/** Money owed to the user that may soon be, or already is, too old to claim. */
-		limitationWarnings: debts.flatMap((d) => {
-			const estimate = limitation(d, acknowledged.get(d.id) ?? null, user.timezone);
-			return estimate?.warn ? [{ ...summary(d), ...estimate }] : [];
-		}),
 		openDebts: debts.length,
 	};
 

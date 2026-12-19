@@ -172,7 +172,7 @@ export function registerDebtTools(server: McpServer): void {
 		"get_debt",
 		{
 			title: "Get a debt",
-			description: `One debt with its payments, payment plan (and each installment's status), the message thread with the other person, the full timeline, and nextSteps for anything waiting on the user. For money owed to the user, limitation estimates when it may become too old to claim, where the country is supported; only bring it up when warn is true. Finds closed debts too. ${LANGUAGE.relaying}`,
+			description: `One debt with its payments, payment plan (and each installment's status), the message thread with the other person, the full timeline, and nextSteps for anything waiting on the user. Finds closed debts too. ${LANGUAGE.relaying}`,
 			inputSchema: z.object(debtRef),
 			annotations: { readOnlyHint: true },
 		},
@@ -397,7 +397,7 @@ export function registerDebtTools(server: McpServer): void {
 		"get_briefing",
 		{
 			title: "What's new",
-			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, old debts that may soon be too old to claim, totals per currency and an estimate in the home currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. Summarize it for the user in their language, most urgent first. ${LANGUAGE.relaying}`,
+			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, totals per currency and an estimate in the home currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. Summarize it for the user in their language, most urgent first. ${LANGUAGE.relaying}`,
 			inputSchema: z.object({}),
 			annotations: { readOnlyHint: true },
 		},

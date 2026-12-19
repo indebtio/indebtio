@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Checks from outside that Indebtio works. Run every 15 minutes by
-# .github/workflows/uptime.yml, which emails the maintainer when it fails.
+# Checks from outside that Indebtio works. Run by
+# .github/workflows/uptime.yml, which emails the maintainer when it fails. Keep
+# the checks in step with apps/site/src/uptime.ts.
 set -u
 failed=0
 
