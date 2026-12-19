@@ -497,7 +497,9 @@ const monthDay = new Intl.DateTimeFormat("en-GB", {
  * Handles every reminder due by `now`: fires it (a nudge and a notification),
  * postpones it (cap, pause) or ends it (debt closed, used up). Returns the
  * notifications to send. One query reads everything and one batch writes it,
- * because a cron run can make only 50 queries on the free tier.
+ * because a cron run can make only 50 queries on the free tier. The same goes
+ * for notifications, so it takes no more reminders than it can send; the rest
+ * are still due in the next run.
  */
 export async function runDueReminders(db: D1Database, now = NOW()): Promise<Due[]> {
 	const { results } = await db
@@ -515,7 +517,13 @@ export async function runDueReminders(db: D1Database, now = NOW()): Promise<Due[
 			       'decided_at', decided_at, 'converted_minor', converted_minor))
 			     FROM payments WHERE debt_id = d.id) END AS payments
 			 FROM reminders r JOIN debts d ON d.id = r.debt_id JOIN users u ON u.id = r.user_id
-			 WHERE r.status = 'active' AND r.next_at <= ? ORDER BY r.next_at LIMIT 200`,
+			 WHERE r.id IN (
+			   SELECT id FROM (SELECT id, SUM(devices) OVER (ORDER BY next_at, id) AS pushes FROM (
+			     SELECT id, next_at, (SELECT COUNT(*) FROM push_subscriptions p
+			       WHERE p.user_id = reminders.user_id) AS devices
+			     FROM reminders WHERE status = 'active' AND next_at <= ? ORDER BY next_at, id LIMIT 200))
+			   WHERE pushes <= ${MAX_PUSHES})
+			 ORDER BY r.next_at`,
 		)
 		.bind(iso(now))
 		.all<DueRow>();
@@ -616,6 +624,12 @@ export async function runDueReminders(db: D1Database, now = NOW()): Promise<Due[
 	if (writes.length) await db.batch(writes);
 	return notifications;
 }
+
+/**
+ * Notifications per run. A cron run can make 50 requests: 15 are for webhooks,
+ * 10 for deletion notices (retention.ts) and a few for exchange rates.
+ */
+export const MAX_PUSHES = 20;
 
 /** Notifications one user gets per run. With more due, a single one says how many. */
 const MAX_SEPARATE = 3;

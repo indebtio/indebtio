@@ -20,6 +20,7 @@ import {
 	endSession,
 	safeNext,
 	setFlow,
+	signedInRecently,
 	startSession,
 	takeFlow,
 } from "../auth/session.ts";
@@ -127,6 +128,12 @@ function field(form: FormData, name: string): string {
 	return typeof value === "string" ? value : "";
 }
 
+/** Where to sign in again before a sensitive change, or null if that just happened. */
+async function confirmFirst(c: Ctx, next = "/account?done=confirmed"): Promise<string | null> {
+	if (await signedInRecently(c)) return null;
+	return `/login?confirm=1&next=${encodeURIComponent(next)}`;
+}
+
 app.get("/", (c) => c.html(<HomePage />));
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/d", debtor);
@@ -151,6 +158,7 @@ app.get("/login", async (c) => {
 		<LoginPage
 			next={next}
 			google={googleEnabled(c.env)}
+			confirm={c.req.query("confirm") === "1" && Boolean(await currentUser(c))}
 			error={LOGIN_ERRORS[c.req.query("error") as LoginError]}
 			client={await connectingClient(c, next)}
 		/>,
@@ -186,6 +194,7 @@ app.get("/account", async (c) => {
 	]);
 	const notice =
 		{
+			confirmed: "Thanks, it's you. For the next 10 minutes you can make the change.",
 			removed: "Passkey removed, and you're signed out on all other devices.",
 			"signed-out": "You're signed out everywhere except here.",
 		}[c.req.query("done") ?? ""] ??
@@ -287,6 +296,8 @@ app.post("/n/:id/sent", async (c) => {
 app.post("/account/recovery-codes", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account");
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.redirect(confirm, 303);
 	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
 	logSecurity("recovery_codes_made", { userId: user.id });
 	return c.html(<RecoveryCodes codes={codes} next="/account" heading="Your new recovery codes" />);
@@ -295,6 +306,8 @@ app.post("/account/recovery-codes", async (c) => {
 app.post("/account/passkeys/remove", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account", 303);
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.redirect(confirm, 303);
 	const id = field(await c.req.formData(), "id");
 	if (!(await removePasskey(c.env.DB, user.id, id))) {
 		return c.redirect("/account?error=passkey", 303);
@@ -316,6 +329,8 @@ app.post("/account/sign-out-others", async (c) => {
 app.get("/account/:file{export\\.(json|csv)}", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account");
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.redirect(confirm);
 	const csv = c.req.param("file").endsWith("csv");
 	const body = csv
 		? await exportCsv(c.env.DB, user)
@@ -332,6 +347,8 @@ app.get("/account/:file{export\\.(json|csv)}", async (c) => {
 app.post("/account/delete", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account", 303);
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.redirect(confirm, 303);
 	if (field(await c.req.formData(), "confirm") !== "yes") return c.redirect("/account", 303);
 	await deleteAccount(c.env.DB, user.id);
 	await endSession(c);
@@ -382,6 +399,8 @@ app.post("/account/assistants/remove", async (c) => {
 app.post("/account/keys", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account", 303);
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.redirect(confirm, 303);
 	const form = await c.req.formData();
 	try {
 		const key = await createApiKey(c.env.DB, user.id, {
@@ -407,6 +426,8 @@ app.post("/account/keys/remove", async (c) => {
 app.post("/account/google/remove", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account", 303);
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.redirect(confirm, 303);
 	const removed = await removeGoogle(c.env.DB, user.id);
 	if (removed) {
 		await endOtherSessions(c, user.id);
@@ -492,6 +513,8 @@ app.post("/auth/passkey/login/verify", async (c) => {
 app.post("/auth/passkey/add/options", async (c) => {
 	const user = await currentUser(c);
 	if (!user) return c.json({ error: "Sign in first." }, 401);
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.json({ error: "Confirm it's you first.", confirm }, 403);
 	const existing = await listPasskeyIds(c.env.DB, user.id);
 	const options = await registrationOptions(
 		c.env,
@@ -565,6 +588,8 @@ app.post("/auth/google/connect", async (c) => {
 	if (!googleEnabled(c.env)) return c.notFound();
 	const user = await currentUser(c);
 	if (!user) return c.redirect("/login?next=/account", 303);
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.redirect(confirm, 303);
 	const { url, state, verifier } = await googleAuthorizeUrl(c.env);
 	const flow = { state, verifier, next: "/account", connectTo: user.id };
 	await setFlow<GoogleFlow>(c, "google", flow);
@@ -688,6 +713,10 @@ app.get("/authorize", async (c) => {
 			});
 			return c.redirect(redirectTo);
 		}
+		// Connecting an assistant gives it lasting access, so not with just an old session.
+		const { pathname, search } = new URL(c.req.url);
+		const confirm = await confirmFirst(c, pathname + search);
+		if (confirm) return c.redirect(confirm);
 		const details = await oauth.describeConsent(offered);
 		const consent = await oauth.beginConsent(authRequest);
 		const response = await c.html(

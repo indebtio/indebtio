@@ -171,58 +171,71 @@ export interface PushConfig {
 	fetch?: typeof fetch;
 }
 
-/**
- * Sends one notification to every browser the user enabled. Subscriptions the
- * push service says are gone (404, 410) are deleted. Never throws: a failed
- * push must not break the action that caused it.
- */
-export async function notifyUser(
+/** Sends one notification to every browser the user enabled. Never throws; see notifyUsers. */
+export function notifyUser(
 	db: D1Database,
 	config: PushConfig,
 	userId: string,
 	message: PushMessage,
 ): Promise<number> {
+	return notifyUsers(db, config, [{ userId, message }]);
+}
+
+/**
+ * Sends notifications to every browser their users enabled, and returns how
+ * many arrived. Subscriptions the push service says are gone (404, 410) are
+ * deleted. Takes two queries however many there are. Never throws: a failed
+ * push must not break the action that caused it.
+ */
+export async function notifyUsers(
+	db: D1Database,
+	config: PushConfig,
+	items: { userId: string; message: PushMessage }[],
+): Promise<number> {
+	if (!items.length) return 0;
 	const { results } = await db
-		.prepare("SELECT * FROM push_subscriptions WHERE user_id = ?")
-		.bind(userId)
+		.prepare("SELECT * FROM push_subscriptions WHERE user_id IN (SELECT value FROM json_each(?))")
+		.bind(JSON.stringify([...new Set(items.map((item) => item.userId))]))
 		.all<PushSubscriptionRow>();
-	const body = encoder.encode(JSON.stringify(message));
+	const gone = new Set<string>();
 	let delivered = 0;
+	const send = async (subscription: PushSubscriptionRow, message: PushMessage) => {
+		try {
+			const response = await (config.fetch ?? fetch)(subscription.endpoint, {
+				method: "POST",
+				redirect: "manual",
+				signal: AbortSignal.timeout(TIMEOUT_MS),
+				headers: {
+					Authorization: await vapidAuthorization(
+						config.privateJwk,
+						subscription.endpoint,
+						config.subject,
+					),
+					"Content-Encoding": "aes128gcm",
+					"Content-Type": "application/octet-stream",
+					TTL: String(60 * 60 * 24),
+					Urgency: "normal",
+				},
+				body: await encryptPayload(subscription, encoder.encode(JSON.stringify(message))),
+			});
+			if (response.status === 404 || response.status === 410) gone.add(subscription.id);
+			else if (response.ok) delivered++;
+			else console.warn("push failed", response.status, new URL(subscription.endpoint).host);
+		} catch (error) {
+			console.warn("push error", String(error));
+		}
+	};
 	await Promise.all(
-		results.map(async (subscription) => {
-			try {
-				const response = await (config.fetch ?? fetch)(subscription.endpoint, {
-					method: "POST",
-					redirect: "manual",
-					signal: AbortSignal.timeout(TIMEOUT_MS),
-					headers: {
-						Authorization: await vapidAuthorization(
-							config.privateJwk,
-							subscription.endpoint,
-							config.subject,
-						),
-						"Content-Encoding": "aes128gcm",
-						"Content-Type": "application/octet-stream",
-						TTL: String(60 * 60 * 24),
-						Urgency: "normal",
-					},
-					body: await encryptPayload(subscription, body),
-				});
-				if (response.status === 404 || response.status === 410) {
-					await db
-						.prepare("DELETE FROM push_subscriptions WHERE id = ?")
-						.bind(subscription.id)
-						.run();
-				} else if (response.ok) {
-					delivered++;
-				} else {
-					console.warn("push failed", response.status, new URL(subscription.endpoint).host);
-				}
-			} catch (error) {
-				console.warn("push error", String(error));
-			}
-		}),
+		items.flatMap(({ userId, message }) =>
+			results.filter((s) => s.user_id === userId).map((s) => send(s, message)),
+		),
 	);
+	if (gone.size) {
+		await db
+			.prepare("DELETE FROM push_subscriptions WHERE id IN (SELECT value FROM json_each(?))")
+			.bind(JSON.stringify([...gone]))
+			.run();
+	}
 	return delivered;
 }
 

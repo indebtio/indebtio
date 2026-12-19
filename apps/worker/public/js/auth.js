@@ -32,6 +32,11 @@
 			credentials: "same-origin",
 		});
 		const data = await response.json().catch(() => ({}));
+		if (data.confirm) {
+			// Sign in again first; the page comes back afterwards.
+			location.assign(data.confirm);
+			return new Promise(() => {});
+		}
 		if (!response.ok) throw new Error(data.error || "Something went wrong. Try again.");
 		return data;
 	}

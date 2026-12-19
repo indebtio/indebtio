@@ -12,10 +12,10 @@ export const REGISTRATIONS_PER_IP = 100;
 export const REGISTRATIONS_PER_DAY = 400;
 
 /**
- * Connections and renewals per user. Access lasts an hour, so an assistant in
- * use all day renews 24 times; this leaves room for several.
+ * Connections and renewals per user. Access lasts 8 hours, so an assistant in
+ * use all day renews 3 times; this leaves room for many.
  */
-export const ACCESS_PER_USER = 150;
+export const ACCESS_PER_USER = 60;
 
 /** Counts one more, unless today's limit is reached. At the limit nothing is written. */
 async function countToday(

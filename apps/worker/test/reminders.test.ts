@@ -284,7 +284,9 @@ async function withPlan(name: string, installment = "50", startIn = 10) {
 			interval: "weekly",
 			startOn: addInterval(t.today, "day", days),
 		});
-		return callTool(t.token, "reply_to_debtor", { person: "Tom", plan: "accept" });
+		const { proposedPlan } = await callTool(t.token, "get_debt", { person: "Tom" });
+		const answer = { person: "Tom", plan: "accept", planId: proposedPlan.id };
+		return callTool(t.token, "reply_to_debtor", answer);
 	};
 	return { ...t, propose, accepted: await propose(installment, startIn) };
 }

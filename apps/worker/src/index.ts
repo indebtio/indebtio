@@ -52,6 +52,9 @@ const provider = new OAuthProvider<Env>({
 			headers: { "Retry-After": "3600" },
 		});
 	},
+	// Each renewal costs two of KV's free daily writes (src/core/limits.ts). Disconnecting
+	// an assistant still ends its access right away.
+	accessTokenTTL: 8 * 60 * 60,
 	resourceMetadata: { resource: new URL("/mcp", publicUrl).toString() },
 });
 

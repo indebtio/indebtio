@@ -130,7 +130,7 @@ export function forDebt(detail: Awaited<ReturnType<typeof debtDetail>>): string[
 	if (detail.proposedPlan) {
 		const plan = detail.proposedPlan;
 		steps.push(
-			`${name} suggested paying ${plan.installment.amount} ${plan.installment.currency} ${plan.interval.replaceAll("_", " ")} from ${plan.startOn}. Ask the user, then answer with reply_to_debtor (plan: accept or decline), with a short message if they like.`,
+			`${name} suggested paying ${plan.installment.amount} ${plan.installment.currency} ${plan.interval.replaceAll("_", " ")} from ${plan.startOn}. Ask the user, then answer with reply_to_debtor (planId ${plan.id}, plan: accept or decline), with a short message if they like.`,
 		);
 	}
 	if (detail.status === "disputed") {
@@ -187,7 +187,7 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 	}
 	for (const p of briefing.plansToAnswer) {
 		steps.push(
-			`${p.counterpartyName} suggested paying ${p.installment} ${p.currency} ${p.interval.replaceAll("_", " ")} from ${p.startOn}. Ask the user, then answer with reply_to_debtor (debtId ${p.debtId}).`,
+			`${p.counterpartyName} suggested paying ${p.installment} ${p.currency} ${p.interval.replaceAll("_", " ")} from ${p.startOn}. Ask the user, then answer with reply_to_debtor (debtId ${p.debtId}, planId ${p.planId}).`,
 		);
 	}
 	for (const d of briefing.disputed) {

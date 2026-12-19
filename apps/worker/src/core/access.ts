@@ -30,6 +30,20 @@ function randomCode(): string {
 	}
 }
 
+/**
+ * A link token that Cloudflare's logs hide. They redact long ids in addresses
+ * only with at least two digits, capitals and small letters each; about one
+ * random token in eight has fewer and would be logged in full.
+ */
+function randomToken(): string {
+	for (;;) {
+		const token = randomId(16);
+		if ([/\d/g, /[A-Z]/g, /[a-z]/g].every((kind) => (token.match(kind) ?? []).length >= 2)) {
+			return token;
+		}
+	}
+}
+
 /** The code hash is salted with the token, which is never stored. */
 function codeHash(token: string, code: string): Promise<string> {
 	return sha256Hex(`${token}:${code}`);
@@ -100,7 +114,7 @@ export async function issueAccess(
 	debtId: string,
 	links: Links,
 ): Promise<{ statement: D1PreparedStatement; url: string; code: string }> {
-	const token = randomId(16);
+	const token = randomToken();
 	const code = randomCode();
 	const statement = db
 		.prepare(

@@ -57,6 +57,7 @@ export const payment = z.object({
 });
 
 const plan = z.object({
+	id: z.string(),
 	status: z.string(),
 	installment: money,
 	interval: z.string(),
@@ -134,6 +135,7 @@ export const briefing = z.object({
 	paymentsToConfirm: z.array(payment.extend({ debtId: z.string(), counterpartyName: z.string() })),
 	plansToAnswer: z.array(
 		z.object({
+			planId: z.string(),
 			debtId: z.string(),
 			counterpartyName: z.string(),
 			installment: z.string(),

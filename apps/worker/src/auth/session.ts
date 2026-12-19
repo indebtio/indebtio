@@ -6,6 +6,7 @@ import type { User } from "../db/users.ts";
 const SESSION_COOKIE = "__Host-indebtio-session";
 const FLOW_COOKIE = "__Host-indebtio-flow";
 const SESSION_TTL = 60 * 60 * 24 * 30; // 30 days
+const RECENT_MS = 10 * 60 * 1000;
 const FLOW_TTL = 60 * 10; // 10 minutes
 
 const cookieOptions = { path: "/", secure: true, httpOnly: true, sameSite: "Lax" } as const;
@@ -17,9 +18,14 @@ const secret = (c: Ctx): string => (c.env as Env).SESSION_SECRET;
 
 export async function startSession(c: Ctx, userId: string): Promise<void> {
 	const id = randomId();
-	await (c.env as Env).DB.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)")
-		.bind(id, userId, new Date(Date.now() + SESSION_TTL * 1000).toISOString())
-		.run();
+	const db = (c.env as Env).DB;
+	await db.batch([
+		// Signing in again replaces this browser's session.
+		db.prepare("DELETE FROM sessions WHERE id = ?").bind((await sessionId(c)) ?? ""),
+		db
+			.prepare("INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)")
+			.bind(id, userId, new Date(Date.now() + SESSION_TTL * 1000).toISOString()),
+	]);
 	const token = await signToken(secret(c), "session", { sid: id }, SESSION_TTL);
 	setCookie(c, SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_TTL });
 }
@@ -40,6 +46,20 @@ export async function currentUser(c: Ctx): Promise<User | null> {
 	)
 		.bind(id, new Date().toISOString())
 		.first<User>();
+}
+
+/**
+ * Whether this browser signed in during the last 10 minutes. Asked before
+ * anything that gives lasting access or can't be undone, so a stolen session
+ * isn't enough for it.
+ */
+export async function signedInRecently(c: Ctx): Promise<boolean> {
+	const row = await (c.env as Env).DB.prepare(
+		"SELECT 1 FROM sessions WHERE id = ? AND created_at > ?",
+	)
+		.bind((await sessionId(c)) ?? "", new Date(Date.now() - RECENT_MS).toISOString())
+		.first();
+	return row !== null;
 }
 
 export async function endSession(c: Ctx): Promise<void> {

@@ -281,6 +281,8 @@ function AcceptTerms() {
 export function LoginPage(props: {
 	next: string;
 	google: boolean;
+	/** Already signed in, and asked to prove it again before a sensitive change. */
+	confirm?: boolean;
 	error?: string;
 	client?: ConnectingClient;
 }) {
@@ -288,11 +290,19 @@ export function LoginPage(props: {
 		<Layout
 			title="Sign in"
 			visitor="flow"
-			heading={props.client ? "Sign in to continue" : "Sign in to Indebtio"}
+			heading={
+				props.confirm
+					? "Confirm it's you"
+					: props.client
+						? "Sign in to continue"
+						: "Sign in to Indebtio"
+			}
 			lede={
-				props.google
-					? "No password needed. Use the passkey on your phone, computer or password manager, or your Google account."
-					: "No password and no email. Use the passkey on your phone, computer or password manager."
+				props.confirm
+					? "It's been a while since you signed in. Sign in again to continue: this protects your account if someone else gets hold of a device."
+					: props.google
+						? "No password needed. Use the passkey on your phone, computer or password manager, or your Google account."
+						: "No password and no email. Use the passkey on your phone, computer or password manager."
 			}
 		>
 			{props.client && <ClientContext client={props.client} />}
@@ -310,35 +320,37 @@ export function LoginPage(props: {
 					</a>
 				)}
 			</div>
-			<details class="section">
-				<summary>New here? Create an account</summary>
-				<form class="stack" data-passkey-register data-next={props.next}>
-					{props.google && (
-						<p class="hint">You can also use Continue with Google above, without a passkey.</p>
-					)}
-					<p class="hint">
-						A passkey is a sign-in your device keeps for you, unlocked with your fingerprint, face
-						or screen lock. Indebtio never sees it.
-					</p>
-					<div class="field">
-						<label for="name">Your first name</label>
-						<input
-							id="name"
-							class="input"
-							name="displayName"
-							type="text"
-							required
-							maxlength={60}
-							autocomplete="given-name"
-						/>
-						<p class="hint">Shown to people you share a debt with. Nothing else is needed.</p>
-					</div>
-					<button type="submit" class="secondary wide">
-						Create an account with a passkey
-					</button>
-					<AcceptTerms />
-				</form>
-			</details>
+			{!props.confirm && (
+				<details class="section">
+					<summary>New here? Create an account</summary>
+					<form class="stack" data-passkey-register data-next={props.next}>
+						{props.google && (
+							<p class="hint">You can also use Continue with Google above, without a passkey.</p>
+						)}
+						<p class="hint">
+							A passkey is a sign-in your device keeps for you, unlocked with your fingerprint, face
+							or screen lock. Indebtio never sees it.
+						</p>
+						<div class="field">
+							<label for="name">Your first name</label>
+							<input
+								id="name"
+								class="input"
+								name="displayName"
+								type="text"
+								required
+								maxlength={60}
+								autocomplete="given-name"
+							/>
+							<p class="hint">Shown to people you share a debt with. Nothing else is needed.</p>
+						</div>
+						<button type="submit" class="secondary wide">
+							Create an account with a passkey
+						</button>
+						<AcceptTerms />
+					</form>
+				</details>
+			)}
 			<details class="section">
 				<summary>Lost your passkey? Use a recovery code</summary>
 				<form class="stack" method="post" action="/auth/recovery">
@@ -516,7 +528,7 @@ export function AccountPage(props: {
 									Added {added} ·{" "}
 									{passkey.last_used_at
 										? `last used ${connectedOn.format(new Date(passkey.last_used_at))}`
-										: "not used since"}
+										: "not used yet"}
 								</span>
 							</p>
 							<button type="submit" class="secondary" aria-label={`Remove ${name}, added ${added}`}>

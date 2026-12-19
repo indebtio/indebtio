@@ -209,6 +209,8 @@ export interface ReplyInput {
 	message?: string;
 	/** Accept or decline the debtor's latest proposed plan. */
 	plan?: "accept" | "decline";
+	/** The plan the user saw. The other person can replace a proposal at any time. */
+	planId?: string;
 	/** End a dispute once you've agreed; reminders can resume. */
 	resolveDispute?: boolean;
 	/** Sends the message even if the same text was just sent. */
@@ -251,6 +253,11 @@ export async function replyToDebtor(
 			.bind(debt.id)
 			.first<PlanRow>();
 		if (!plan) throw new DomainError("There's no proposed plan to answer.");
+		if (plan.id !== input.planId) {
+			throw new DomainError(
+				`${input.planId ? "The other person changed their plan, so nothing was answered" : "Nothing was answered yet"}. The plan now is ${formatMoney(plan.installment_minor, debt.currency)} ${plan.interval.replaceAll("_", " ")} from ${plan.start_on}. Show it to the user, then call again with planId ${plan.id}.`,
+			);
+		}
 		const accepted = input.plan === "accept";
 		if (accepted) {
 			// An accepted plan replaces any earlier one.
@@ -265,7 +272,8 @@ export async function replyToDebtor(
 		statements.push(
 			db
 				.prepare(
-					"UPDATE payment_plans SET status = ?, decided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+					// If it was replaced or answered a moment ago, NULL makes the write fail (commit.ts).
+					"UPDATE payment_plans SET status = CASE WHEN status = 'proposed' THEN ? END, decided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
 				)
 				.bind(accepted ? "accepted" : "declined", plan.id),
 			event(db, debt.id, accepted ? "plan_accepted" : "plan_declined", "creditor", {
@@ -353,6 +361,7 @@ export function installments(
 
 export function planView(plan: PlanRow, debt: DebtWithBalance, payments: PaymentRow[]) {
 	return {
+		id: plan.id,
 		status: plan.status,
 		installment: moneyView(plan.installment_minor, debt.currency),
 		interval: plan.interval,
