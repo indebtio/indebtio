@@ -291,6 +291,9 @@ function notification(
 	}
 }
 
+/** The longest note, in characters, that fits beside the amount. */
+const SHORT_NOTE = 20;
+
 /** The exact sentence the debtor confirms; it is stored with the acknowledgment. */
 function confirmWording(debt: DebtWithBalance): string {
 	return `I confirm I owe ${formatMoney(balanceMinor(debt), debt.currency)}.`;
@@ -337,6 +340,8 @@ function DebtPage(props: PageProps) {
 				{props.formError.message}
 			</p>
 		);
+	// A short note names the debt on the ledger line; a longer one gets its own paragraph.
+	const shortNote = debt.note && debt.note.length <= SHORT_NOTE ? debt.note : null;
 	const closedText: Record<string, string> = {
 		settled: "This is settled. There's nothing more to do.",
 		forgiven: `${name} has forgiven this. There's nothing more to do.`,
@@ -356,13 +361,14 @@ function DebtPage(props: PageProps) {
 			<div class="debt-summary">
 				<p class="ledger big">
 					<span class={coin} role="img" aria-label={coinLabel} />
-					<span class="ledger-name">{debt.note ?? "Money lent"}</span>
+					<span class="ledger-name">{shortNote ?? "Money lent"}</span>
 					<span class="ledger-amount">{money(open ? balance : debt.amount_minor)}</span>
 				</p>
 				<p class="hint">
 					Lent {date(debt.lent_on)}
 					{debt.due_on && ` · due ${date(debt.due_on)}`}
 				</p>
+				{debt.note && !shortNote && <p class="debt-note">{debt.note}</p>}
 				{debt.paid_minor > 0 && (
 					<dl class="facts">
 						<div>
