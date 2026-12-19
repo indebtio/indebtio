@@ -215,16 +215,40 @@ export function HomePage() {
 			title="Indebtio"
 			heading="Indebtio lives in your AI assistant"
 			lede="Add this address to Claude, ChatGPT or another assistant. The first time it connects, you sign in here."
+			below={
+				<>
+					<Row id="claude-title" title="In Claude">
+						<p>
+							Open Settings → Connectors and choose <em>Add custom connector</em>. Paste the address
+							and click Connect. A window opens where you sign in and choose what Claude may do.
+						</p>
+					</Row>
+					<Row id="chatgpt-title" title="In ChatGPT">
+						<p>
+							Turn on developer mode under Settings → Apps &amp; Connectors → Advanced, then create
+							a connector with the address. A window opens where you sign in.
+						</p>
+					</Row>
+					<Row id="other-title" title="In another assistant">
+						<p>
+							<a href="https://indebtio.com/#connect">See the steps</a> for Claude Code, Cursor and
+							other apps.
+						</p>
+					</Row>
+				</>
+			}
 		>
-			<p class="address mono">https://indebt.io/mcp</p>
-			<div class="actions">
-				<a class="button primary" href="https://indebtio.com/#connect">
-					How to add it
-				</a>
-				<a class="button secondary" href="/account">
+			<div class="field">
+				<label for="address">Indebtio's address</label>
+				<input id="address" class="input mono" type="text" value="https://indebt.io/mcp" readonly />
+			</div>
+			<section class="section" aria-labelledby="account-title">
+				<h2 id="account-title">Already use Indebtio?</h2>
+				<p class="hint">Manage your sign-in, connected assistants and data.</p>
+				<a class="button secondary wide" href="/account">
 					Your account
 				</a>
-			</div>
+			</section>
 		</Layout>
 	);
 }
