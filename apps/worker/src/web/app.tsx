@@ -57,6 +57,7 @@ import {
 } from "./pages.tsx";
 import { balanceMinor } from "../core/debts.ts";
 import { DomainError } from "../core/errors.ts";
+import { mayGetAccess } from "../core/limits.ts";
 import { exportCsv, exportJson } from "../core/export.ts";
 import { formatMoney } from "../core/money.ts";
 import {
@@ -645,6 +646,14 @@ function authorizeError(c: Ctx, error: unknown) {
 	throw error;
 }
 
+function tooManyConnections(c: Ctx, userId: string) {
+	logSecurity("access_limited", { userId });
+	return c.html(
+		<ErrorPage message="Your assistants connected too many times today. Try again tomorrow." />,
+		429,
+	);
+}
+
 /** What a remembered approval is tied to: this user, until they disconnect an assistant. */
 const rememberFor = (c: Ctx, user: User) => ({
 	secret: c.env.CONSENT_SECRET,
@@ -669,6 +678,7 @@ app.get("/authorize", async (c) => {
 		// A remembered approval skips this page only if it covered everything offered.
 		// An older read-only approval shows the page again, so the user can allow changes.
 		if (await oauth.isConsentRemembered(c.req.raw, offered, remember)) {
+			if (!(await mayGetAccess(c.env.DB, user.id))) return tooManyConnections(c, user.id);
 			const { redirectTo } = await oauth.completeAuthorization({
 				request: authRequest,
 				userId: user.id,
@@ -706,6 +716,7 @@ app.post("/authorize", async (c) => {
 			scope: form.getAll("scope").filter((value) => typeof value === "string"),
 			remember: rememberFor(c, user),
 		});
+		if (!(await mayGetAccess(c.env.DB, user.id))) return tooManyConnections(c, user.id);
 		const { redirectTo } = await oauth.completeAuthorization({
 			request: approved.request,
 			userId: user.id,
