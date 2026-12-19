@@ -3029,70 +3029,6 @@
 							}
 						]
 					},
-					"limitationWarnings": {
-						"type": "array",
-						"items": {
-							"type": "object",
-							"properties": {
-								"debtId": {
-									"type": "string"
-								},
-								"direction": {
-									"type": "string",
-									"enum": [
-										"owed_to_me",
-										"owed_by_me"
-									]
-								},
-								"counterpartyName": {
-									"type": "string"
-								},
-								"balance": {
-									"type": "string"
-								},
-								"dueOn": {
-									"anyOf": [
-										{
-											"type": "string",
-											"description": "YYYY-MM-DD"
-										},
-										{
-											"type": "null"
-										}
-									]
-								},
-								"estimatedDate": {
-									"type": "string",
-									"description": "YYYY-MM-DD"
-								},
-								"daysLeft": {
-									"type": "number"
-								},
-								"warn": {
-									"type": "boolean"
-								},
-								"basis": {
-									"type": "string"
-								},
-								"disclaimer": {
-									"type": "string"
-								}
-							},
-							"required": [
-								"debtId",
-								"direction",
-								"counterpartyName",
-								"balance",
-								"dueOn",
-								"estimatedDate",
-								"daysLeft",
-								"warn",
-								"basis",
-								"disclaimer"
-							],
-							"additionalProperties": false
-						}
-					},
 					"openDebts": {
 						"type": "number"
 					}
@@ -3111,7 +3047,6 @@
 					"totals",
 					"deletingSoon",
 					"homeEstimate",
-					"limitationWarnings",
 					"openDebts"
 				],
 				"additionalProperties": false
@@ -3243,43 +3178,6 @@
 					"createdAt": {
 						"type": "string",
 						"description": "ISO 8601 date and time, UTC"
-					},
-					"limitation": {
-						"anyOf": [
-							{
-								"type": "object",
-								"properties": {
-									"estimatedDate": {
-										"type": "string",
-										"description": "YYYY-MM-DD"
-									},
-									"daysLeft": {
-										"type": "number"
-									},
-									"warn": {
-										"type": "boolean"
-									},
-									"basis": {
-										"type": "string"
-									},
-									"disclaimer": {
-										"type": "string"
-									}
-								},
-								"required": [
-									"estimatedDate",
-									"daysLeft",
-									"warn",
-									"basis",
-									"disclaimer"
-								],
-								"additionalProperties": false
-							},
-							{
-								"type": "null"
-							}
-						],
-						"description": "An estimate, not legal advice"
 					},
 					"payments": {
 						"type": "array",
@@ -3664,7 +3562,6 @@
 					"country",
 					"hasDebtPage",
 					"createdAt",
-					"limitation",
 					"payments",
 					"plan",
 					"proposedPlan",

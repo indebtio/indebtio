@@ -77,14 +77,6 @@ const event = z.object({
 	details: z.record(z.string(), z.unknown()),
 });
 
-const limitation = z.object({
-	estimatedDate: day,
-	daysLeft: z.number(),
-	warn: z.boolean(),
-	basis: z.string(),
-	disclaimer: z.string(),
-});
-
 const message = z.object({
 	from: z.enum(["creditor", "debtor"]),
 	kind: z.string(),
@@ -93,7 +85,6 @@ const message = z.object({
 });
 
 export const debtDetail = debt.extend({
-	limitation: limitation.nullable().describe("An estimate, not legal advice"),
 	payments: z.array(payment),
 	plan: plan.nullable(),
 	proposedPlan: plan.nullable(),
@@ -166,7 +157,6 @@ export const briefing = z.object({
 		}),
 	),
 	homeEstimate: z.object({ ...total, ratesFrom: day, leftOut: z.array(z.string()) }).nullable(),
-	limitationWarnings: z.array(summary.extend(limitation.shape)),
 	openDebts: z.number(),
 });
 
