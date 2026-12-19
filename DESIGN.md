@@ -53,7 +53,7 @@ Scale (rem, 1rem = 16px): 0.8125 路 0.875 路 1 路 1.125 路 1.375 路 clamp(1.75鈥
 ## Layout and components
 
 - **One frame for both products** (in `brand.css`): `.wrap` is 1120px with one left edge. The header has the wordmark on the left and at most three links on the right: How it works, Add to your assistant, Your account. Phones keep only the most useful one. The account page has Sign out instead, the debt page only "What is Indebtio?", and sign-in and consent have no links, so nobody leaves by accident. The page's title sits on green under the header. The footer is green.
-- **App pages come in two shapes** (`Layout` in `apps/worker/src/web/pages.tsx`). A page with one task puts the title on green and the task on a `.sheet` of paper beside it, like the landing hero and its example book. A page with several subjects (account, admin) continues on paper in rows. On phones the sheet takes the full width under the title.
+- **App pages come in two shapes** (`Layout` in `apps/worker/src/web/pages.tsx`). A page with one task puts the title on green and the task on a `.sheet` of paper beside it, like the landing hero and its example book. On wide screens the green ends partway down the sheet and the page goes on in paper, so a short page is never all green. A page with several subjects (account, admin) continues on paper in rows. On phones the sheet takes the full width under the title.
 - **Rows** (`.row`): the heading and its explanation on the left, the controls or content on the right, a hairline between rows. The landing page's lower sections use them too.
 - **Grid:** 8px spacing scale. Every grid track is `minmax(0, 1fr)` so ledger lines truncate instead of overflowing on phones. On the debt page they wrap instead, and a note over 20 characters gets its own paragraph, so nothing the debtor needs is cut off.
 - **Sections** are separated by space and a hairline aligned with the content. The one exception is the page's peak (the debtor-page preview), which sits on a full-width `--tint` band.
@@ -86,6 +86,5 @@ Purple/blue gradients; glassmorphism; glowing blobs; eyebrow labels above headin
 2. **You just talk to your assistant:** the example transcript.
 3. **What the other person sees** (tint band, the peak): the debt page preview with its title on green and four equal answers.
 4. **How it works:** four numbered steps, as a row.
-5. **Ground rules:** Free, Private, Open source, Not a debt collector.
-6. **Add Indebtio to your assistant:** the address again (secondary Copy) and one disclosure per assistant.
-7. **Green footer:** wordmark, the disclaimer, source, security and conduct links.
+5. **Add Indebtio to your assistant:** the address again (secondary Copy) and one disclosure per assistant.
+6. **Green footer:** wordmark, the disclaimer, source, security and conduct links.

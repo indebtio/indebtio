@@ -444,14 +444,15 @@ button[aria-busy="true"] {
 	color: var(--ink-2);
 }
 
-/* A sheet of paper on green. In the dark its edge needs a line. */
+/* A sheet of paper on green. Its hairline shows where it reaches past the green, and in the dark. */
 .sheet {
+	border: 1px solid var(--rule);
 	border-radius: var(--radius);
 }
 
 @media (prefers-color-scheme: dark) {
 	.sheet {
-		box-shadow: 0 0 0 1px var(--brand-line);
+		border-color: var(--brand-line);
 	}
 }
 
