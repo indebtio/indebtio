@@ -43,7 +43,7 @@ import {
 } from "../core/thread.ts";
 import { signToken, verifyToken } from "../crypto.ts";
 import { getUser, type User } from "../db/users.ts";
-import { Layout } from "./pages.tsx";
+import { Layout, Row } from "./pages.tsx";
 
 type Ctx = Context<{ Bindings: Env }>;
 
@@ -135,13 +135,12 @@ async function render(
 
 function notFoundPage(c: Ctx) {
 	return c.html(
-		<Layout title="Page not found">
-			<h1>This page doesn't exist</h1>
-			<p class="lede">
-				The link may be mistyped, the note may have been deleted, or there may be a new link. Ask
-				the person who sent it.
-			</p>
-		</Layout>,
+		<Layout
+			title="Page not found"
+			visitor="debtor"
+			heading="This page doesn't exist"
+			lede="The link may be mistyped, the note may have been deleted, or there may be a new link. Ask the person who sent it."
+		/>,
 		404,
 	);
 }
@@ -349,15 +348,53 @@ function DebtPage(props: PageProps) {
 	};
 
 	return (
-		<Layout title={`A note from ${name}`}>
+		<Layout
+			title={`A note from ${name}`}
+			visitor="debtor"
+			heading={`A note from ${name}`}
+			lede={`${name} keeps a note of money between you, and shared it with you here. Indebtio stores only the name ${name} gave you. No phone number, no email.`}
+			below={
+				<>
+					<Plan {...props} money={money} />
+					<History {...props} money={money} />
+					{unlocked && (
+						<Row
+							id="abuse-title"
+							title="Report abuse"
+							about={`If these notes are threatening or harassing, tell us. Reminders pause, and we'll read your report and what ${name} wrote here. ${name} can see that you reported it, but not what you write.`}
+						>
+							<details class="abuse" open={isOpen("abuse")}>
+								<summary>Write a report</summary>
+								<form method="post" action={`/d/${token}/abuse`} class="stack">
+									{errorFor("abuse")}
+									<div class="field">
+										<label for="abuse-reason">What happened?</label>
+										<textarea
+											id="abuse-reason"
+											name="reason"
+											class="input"
+											rows={3}
+											maxlength={1000}
+											required
+										>
+											{isOpen("abuse") && v.reason}
+										</textarea>
+									</div>
+									<button type="submit" class="secondary wide">
+										Report
+									</button>
+								</form>
+							</details>
+						</Row>
+					)}
+				</>
+			}
+		>
 			{props.done && DONE[props.done] && (
 				<p class="notice done" role="status">
 					{DONE[props.done]!(name)}
 				</p>
 			)}
-			<h1>A note from {name}</h1>
-			<p class="lede">{name} keeps a note of money between you, and shared it with you here.</p>
-
 			<div class="debt-summary">
 				<p class="ledger big">
 					<span class={coin} role="img" aria-label={coinLabel} />
@@ -393,8 +430,6 @@ function DebtPage(props: PageProps) {
 					You've said something's wrong. {name} sees your reason and can reply here.
 				</p>
 			)}
-
-			<Plan {...props} money={money} />
 
 			{open && !unlocked && (
 				<section class="section" id="answer" aria-labelledby="code-title">
@@ -631,42 +666,6 @@ function DebtPage(props: PageProps) {
 					</details>
 				</section>
 			)}
-
-			<History {...props} money={money} />
-
-			{unlocked && (
-				<details class="section abuse" open={isOpen("abuse")}>
-					<summary>Report abuse</summary>
-					<form method="post" action={`/d/${token}/abuse`} class="stack">
-						<p class="hint">
-							If these notes are threatening or harassing, tell us. Reminders pause, and we'll read
-							your report and what {name} wrote here. {name} can see that you reported it, but not
-							what you write.
-						</p>
-						{errorFor("abuse")}
-						<div class="field">
-							<label for="abuse-reason">What happened?</label>
-							<textarea
-								id="abuse-reason"
-								name="reason"
-								class="input"
-								rows={3}
-								maxlength={1000}
-								required
-							>
-								{isOpen("abuse") && v.reason}
-							</textarea>
-						</div>
-						<button type="submit" class="secondary wide">
-							Report
-						</button>
-					</form>
-				</details>
-			)}
-
-			<p class="hint">
-				Indebtio stores only the name {name} gave you here. No phone number, no email.
-			</p>
 		</Layout>
 	);
 }
@@ -686,8 +685,7 @@ function Plan(props: WithMoney) {
 	const proposed = plans.find((p) => p.status === "proposed");
 	if (!accepted && !proposed) return null;
 	return (
-		<section class="section" aria-labelledby="plan-title">
-			<h2 id="plan-title">Payment plan</h2>
+		<Row id="plan-title" title="Payment plan">
 			{proposed && (
 				<p class="hint">
 					You suggested {money(proposed.installment_minor)},{" "}
@@ -706,7 +704,7 @@ function Plan(props: WithMoney) {
 					))}
 				</ol>
 			)}
-		</section>
+		</Row>
 	);
 }
 
@@ -734,8 +732,7 @@ function History(props: WithMoney) {
 		timeZone: creditor.timezone ?? "UTC",
 	});
 	return (
-		<section class="section" aria-labelledby="history-title">
-			<h2 id="history-title">What's happened</h2>
+		<Row id="history-title" title="What's happened">
 			<ol class="history">
 				{items.map((item) => (
 					<li class={item.who ? "message" : "event"}>
@@ -747,7 +744,7 @@ function History(props: WithMoney) {
 					</li>
 				))}
 			</ol>
-		</section>
+		</Row>
 	);
 }
 
