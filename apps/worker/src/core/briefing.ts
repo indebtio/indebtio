@@ -69,12 +69,13 @@ export async function getBriefing(
 			.all<PaymentRow & { counterparty_name: string; debt_currency: string }>(),
 		db
 			.prepare(
-				`SELECT p.debt_id, p.installment_minor, p.interval, p.start_on, d.counterparty_name, d.currency
+				`SELECT p.id, p.debt_id, p.installment_minor, p.interval, p.start_on, d.counterparty_name, d.currency
 				 FROM payment_plans p JOIN debts d ON d.id = p.debt_id
 				 WHERE d.user_id = ? AND p.status = 'proposed' AND d.status IN ('open', 'disputed')`,
 			)
 			.bind(user.id)
 			.all<{
+				id: string;
 				debt_id: string;
 				installment_minor: number;
 				interval: string;
@@ -139,6 +140,7 @@ export async function getBriefing(
 			...paymentView(p, p.debt_currency),
 		})),
 		plansToAnswer: proposed.results.map((p) => ({
+			planId: p.id,
 			debtId: p.debt_id,
 			counterpartyName: p.counterparty_name,
 			installment: toDecimal(p.installment_minor, p.currency),

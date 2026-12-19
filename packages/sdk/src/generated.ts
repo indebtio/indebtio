@@ -98,6 +98,7 @@ export type Briefing = {
 		counterpartyName: string;
 	}>;
 	plansToAnswer: Array<{
+		planId: string;
 		debtId: string;
 		counterpartyName: string;
 		installment: string;
@@ -209,6 +210,7 @@ export type DebtDetail = {
 		undoneAt: string | null;
 	}>;
 	plan: {
+		id: string;
 		status: string;
 		installment: {
 			/** Decimal, e.g. 200.50 */
@@ -230,6 +232,7 @@ export type DebtDetail = {
 		}>;
 	} | null;
 	proposedPlan: {
+		id: string;
 		status: string;
 		installment: {
 			/** Decimal, e.g. 200.50 */
@@ -632,6 +635,8 @@ export type ReplyInput = {
 	debtId: string;
 	message?: string;
 	plan?: "accept" | "decline";
+	/** Needed with plan: the id of the proposed plan the user saw */
+	planId?: string;
 	resolveDispute?: boolean;
 	/** Only after the user confirms it's really a second one, when a tool warned of a repeat */
 	confirmDuplicate?: boolean;
@@ -825,7 +830,7 @@ export const operations = {
 		path: "/debts/{debtId}/replies",
 		summary: "Write on the debt page, answer a plan or end a dispute",
 		required: ["debtId"],
-		fields: { debtId: "string", message: "string", plan: "string", resolveDispute: "boolean", confirmDuplicate: "boolean" },
+		fields: { debtId: "string", message: "string", plan: "string", planId: "string", resolveDispute: "boolean", confirmDuplicate: "boolean" },
 	},
 	recordPayment: {
 		method: "POST",

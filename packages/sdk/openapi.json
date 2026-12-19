@@ -1058,6 +1058,10 @@
 											"decline"
 										]
 									},
+									"planId": {
+										"description": "Needed with plan: the id of the proposed plan the user saw",
+										"type": "string"
+									},
 									"resolveDispute": {
 										"type": "boolean"
 									},
@@ -2756,6 +2760,9 @@
 						"items": {
 							"type": "object",
 							"properties": {
+								"planId": {
+									"type": "string"
+								},
 								"debtId": {
 									"type": "string"
 								},
@@ -2777,6 +2784,7 @@
 								}
 							},
 							"required": [
+								"planId",
 								"debtId",
 								"counterpartyName",
 								"installment",
@@ -3279,6 +3287,9 @@
 							{
 								"type": "object",
 								"properties": {
+									"id": {
+										"type": "string"
+									},
 									"status": {
 										"type": "string"
 									},
@@ -3351,6 +3362,7 @@
 									}
 								},
 								"required": [
+									"id",
 									"status",
 									"installment",
 									"interval",
@@ -3370,6 +3382,9 @@
 							{
 								"type": "object",
 								"properties": {
+									"id": {
+										"type": "string"
+									},
 									"status": {
 										"type": "string"
 									},
@@ -3442,6 +3457,7 @@
 									}
 								},
 								"required": [
+									"id",
 									"status",
 									"installment",
 									"interval",

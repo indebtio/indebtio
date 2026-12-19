@@ -9,6 +9,9 @@ import type { PushMessage } from "./push.ts";
 /** How long before automatic deletion the user is told. */
 export const NOTICE_DAYS = 30;
 
+/** Notifications per run; see MAX_PUSHES in reminders.ts. The rest are told in the next one. */
+const MAX_PUSHES = 10;
+
 /**
  * Deletes a debt for good, with its payments, messages, reminders and page. Not
  * while an abuse report is waiting: that would remove what the operator has to read.
@@ -52,13 +55,19 @@ export async function runRetention(
 	now = new Date(),
 ): Promise<{ deleted: number; notices: { userId: string; message: PushMessage }[] }> {
 	const at = now.toISOString();
+	const toWarn = `d.closed_at IS NOT NULL AND d.deletion_warned_at IS NULL
+		AND datetime(${DUE}, '-${NOTICE_DAYS} days') <= datetime(?1)`;
 	const [warned, deleted] = await db.batch<{ user_id: string }>([
 		db
 			.prepare(
 				`UPDATE debts SET deletion_warned_at = ?1 WHERE id IN (
 				   SELECT d.id FROM debts d JOIN users u ON u.id = d.user_id
-				   WHERE d.closed_at IS NOT NULL AND d.deletion_warned_at IS NULL
-				     AND datetime(${DUE}, '-${NOTICE_DAYS} days') <= datetime(?1) LIMIT 500)
+				   WHERE ${toWarn} AND u.id IN (
+				     SELECT id FROM (SELECT id, SUM(devices) OVER (ORDER BY id) AS pushes FROM (
+				       SELECT DISTINCT u.id, (SELECT COUNT(*) FROM push_subscriptions p
+				         WHERE p.user_id = u.id) AS devices
+				       FROM debts d JOIN users u ON u.id = d.user_id WHERE ${toWarn}))
+				     WHERE pushes <= ${MAX_PUSHES}) LIMIT 500)
 				 RETURNING user_id`,
 			)
 			.bind(at),

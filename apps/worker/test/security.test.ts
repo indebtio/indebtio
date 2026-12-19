@@ -12,9 +12,10 @@ import {
 	REGISTRATIONS_PER_DAY,
 } from "../src/core/limits.ts";
 import { countSubscriptions, MAX_DEVICES, saveSubscription } from "../src/core/push.ts";
-import { groupDue } from "../src/core/reminders.ts";
-import { deleteDebt } from "../src/core/retention.ts";
-import { acknowledge, reportAbuse } from "../src/core/thread.ts";
+import { groupDue, MAX_PUSHES, runDueReminders } from "../src/core/reminders.ts";
+
+import { deleteDebt, runRetention } from "../src/core/retention.ts";
+import { acknowledge, proposePlan, replyToDebtor, reportAbuse } from "../src/core/thread.ts";
 import { base64url } from "../src/crypto.ts";
 import { addPasskey, createUser, listPasskeys, regenerateRecoveryCodes } from "../src/db/users.ts";
 import { authorize, BASE, Browser, callTool, connectSession, exchange } from "./helpers.ts";
@@ -294,4 +295,118 @@ it("never lets browsers keep a copy of a page", async () => {
 	const { headers } = await new Browser().fetch("/login");
 	expect(headers.get("Cache-Control")).toBe("private, no-store");
 	expect(headers.get("Content-Security-Policy")).toContain("base-uri 'none'");
+});
+
+it("asks to sign in again before changes that give lasting access", async () => {
+	const { browser, clientId, userId } = await connectSession("Maja", ["read"]);
+	const age = () =>
+		env.DB.prepare("UPDATE sessions SET created_at = '2026-01-01T00:00:00.000Z' WHERE user_id = ?")
+			.bind(userId)
+			.run();
+	await age();
+	expect(await signedIn(browser)).toBe(true);
+	const confirm = "/login?confirm=1&next=%2Faccount%3Fdone%3Dconfirmed";
+	for (const [path, body] of [
+		["/account/recovery-codes", {}],
+		["/account/keys", { name: "x" }],
+		["/account/passkeys/remove", { id: "x" }],
+		["/account/google/remove", {}],
+		["/auth/google/connect", {}],
+		["/account/delete", { confirm: "yes" }],
+	] as const) {
+		const response = await browser.fetch(path, form(body));
+		expect(response.headers.get("Location"), path).toBe(confirm);
+	}
+	expect((await browser.fetch("/account/export.json")).headers.get("Location")).toBe(confirm);
+	const passkey = await browser.json<{ confirm: string }>("/auth/passkey/add/options", {});
+	expect(passkey).toMatchObject({ status: 403, data: { confirm } });
+	const connecting = await authorize(browser, clientId, "read write");
+	expect(connecting.response.headers.get("Location")).toMatch(/^\/login\?confirm=1&next=%2Fauth/);
+
+	const page = await (await browser.fetch(confirm)).text();
+	expect(page).toContain("Confirm it&#39;s you");
+	expect(page).not.toContain("Create an account");
+
+	// Signing in again is enough, and ends the old session.
+	const old = new Browser();
+	old.cookies = new Map(browser.cookies);
+	const [code] = await regenerateRecoveryCodes(env.DB, userId);
+	await browser.fetch("/auth/recovery", form({ code: code! }));
+	expect(await signedIn(old)).toBe(false);
+	expect((await browser.fetch("/account/keys", form({ name: "x" }))).status).toBe(200);
+});
+
+it("answers only the payment plan the user saw", async () => {
+	const { user, debt } = await lend();
+	const propose = (installment: string) =>
+		proposePlan(env.DB, debt, { installment, interval: "monthly", startOn: "2099-01-01" });
+	const proposed = () =>
+		env.DB.prepare("SELECT id FROM payment_plans WHERE debt_id = ? AND status = 'proposed'")
+			.bind(debt.id)
+			.first<string>("id");
+	const accept = (planId?: string) =>
+		replyToDebtor(env.DB, user.id, debt.id, { plan: "accept", planId });
+	await propose("50");
+	const seen = (await proposed())!;
+	await expect(accept()).rejects.toThrow(`planId ${seen}`);
+	await propose("1");
+	await expect(accept(seen)).rejects.toThrow("changed their plan");
+	// Replaced at the same moment: whichever comes first, the old plan isn't accepted unseen.
+	const now = (await proposed())!;
+	await Promise.allSettled([propose("2"), accept(now)]);
+	const { results } = await env.DB.prepare(
+		"SELECT id FROM payment_plans WHERE debt_id = ? AND status = 'accepted'",
+	)
+		.bind(debt.id)
+		.all<{ id: string }>();
+	expect(results.every((p) => p.id === now)).toBe(true);
+});
+
+it("makes debt links that Cloudflare's logs redact", async () => {
+	const tokens = await Promise.all(Array.from({ length: 60 }, async () => (await lend()).token));
+	for (const token of tokens) {
+		expect(token).toHaveLength(22);
+		for (const kind of [/\d/g, /[A-Z]/g, /[a-z]/g]) {
+			expect(token.match(kind)!.length, token).toBeGreaterThanOrEqual(2);
+		}
+	}
+});
+
+it("takes no more reminders and notices per run than it can send", async () => {
+	const at = "2026-12-19T09:00:00.000Z";
+	const people = await Promise.all(Array.from({ length: 8 }, () => lend()));
+	await env.DB.batch(
+		people.flatMap(({ user, debt }) => [
+			env.DB.prepare(
+				`INSERT INTO reminders (id, debt_id, user_id, message, first_on, next_at)
+				 VALUES (?, ?, ?, 'Hi', '2026-12-19', ?)`,
+			).bind(`r-${debt.id}`, debt.id, user.id, at),
+			...Array.from({ length: MAX_DEVICES }, (_, i) =>
+				env.DB.prepare(
+					"INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth) VALUES (?1, ?2, ?1, '', '')",
+				).bind(`${user.id}-${i}`, user.id),
+			),
+		]),
+	);
+	const ours = new Set(people.map((p) => p.user.id));
+	const run = async () =>
+		(await runDueReminders(env.DB, new Date(at))).filter((d) => ours.has(d.userId)).length;
+	expect([await run(), await run(), await run()]).toEqual([
+		MAX_PUSHES / MAX_DEVICES,
+		MAX_PUSHES / MAX_DEVICES,
+		0,
+	]);
+
+	await env.DB.prepare(
+		"UPDATE debts SET status = 'forgiven', closed_at = '2020-01-01T00:00:00.000Z'",
+	).run();
+	const told: string[] = [];
+	for (let i = 0; i < 5; i++) {
+		const { notices } = await runRetention(env.DB, new Date(at));
+		const mine = notices.filter((n) => ours.has(n.userId));
+		expect(mine.length).toBeLessThanOrEqual(2);
+		told.push(...mine.map((n) => n.userId));
+	}
+	expect(new Set(told).size).toBe(8);
+	expect(told).toHaveLength(8);
 });

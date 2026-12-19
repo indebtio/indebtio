@@ -126,6 +126,7 @@ it("lets the debtor answer, and the creditor sees it in the briefing", async () 
 	await callTool(token, "reply_to_debtor", {
 		debtId,
 		plan: "accept",
+		planId: briefing.plansToAnswer[0].planId,
 		message: "Monthly is fine, thanks.",
 	});
 
