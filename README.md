@@ -30,7 +30,8 @@ Connect an MCP client to `http://localhost:5173/mcp`. To try the tools by hand, 
 | Path | What it is |
 | --- | --- |
 | `apps/worker` | The app at indebt.io: MCP server, OAuth, sign-in and debtor pages, REST API, webhooks and cron jobs |
-| `apps/site` | The landing page and docs at indebtio.com (Astro), and the uptime check |
+| `apps/site` | The landing page and docs at indebtio.com (Astro) |
+| `apps/uptime` | A small Worker that checks every 15 minutes that both sites work, and emails if not |
 | `packages/sdk` | The TypeScript client and `indebtio` command line, on npm as `@indebtio/sdk` |
 | `packages/brand` | Design tokens, fonts and shared styles used by both |
 | `scripts/` | Developer scripts such as `setup.mjs` |
