@@ -51,7 +51,7 @@ Scale (rem, 1rem = 16px): 0.8125 路 0.875 路 1 路 1.125 路 1.375 路 clamp(1.75鈥
 
 ## Layout and components
 
-- **Grid:** 8px spacing scale. Landing content up to 1120px with one left edge for every section; app pages a 480px column. Every grid track is `minmax(0, 1fr)` so ledger lines truncate instead of overflowing on phones.
+- **Grid:** 8px spacing scale. Landing content up to 1120px with one left edge for every section; app pages a 480px column. Every grid track is `minmax(0, 1fr)` so ledger lines truncate instead of overflowing on phones. On the debt page they wrap instead, and a note over 20 characters gets its own paragraph, so nothing the debtor needs is cut off.
 - **Sections** are separated by space and a hairline aligned with the content. The one exception is the page's peak (the debtor-page preview), which sits on a full-width `--tint` band.
 - **Boxes** (8px radius) only for genuinely separate objects: the example book, the transcript, the debt page, forms, notices. No shadows.
 - **Buttons:** primary = `--signal` with `--signal-ink`; secondary = 1px `--rule-strong` border. 44px minimum (48px for the hero copy field), 8px radius, 500 weight, sentence case. One primary per view.

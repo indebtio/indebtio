@@ -35,6 +35,15 @@ it("shows the debt to anyone with the link, without contact details or indexing"
 	expect(html).not.toContain("I&#39;ve paid");
 });
 
+it("gives a long note its own paragraph, so it isn't cut off beside the amount", async () => {
+	const { token, debtId, path } = await setUp();
+	const note = "Concert tickets, the train there and back, and dinner for four on Saturday evening";
+	await callTool(token, "update_debt", { debtId, note });
+	const html = await (await new Browser().fetch(path)).text();
+	expect(html).toContain(`<p class="debt-note">${note}</p>`);
+	expect(html).toContain('<span class="ledger-name">Money lent</span>');
+});
+
 it("shows a neutral page for unknown links", async () => {
 	const response = await new Browser().fetch("/d/AAAAAAAAAAAAAAAAAAAAAA");
 	expect(response.status).toBe(404);

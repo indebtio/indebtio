@@ -30,6 +30,8 @@ body {
 	flex-direction: column;
 	gap: var(--space-5);
 	padding-block: var(--space-7) var(--space-8);
+	/* Names and notes are people's own words, sometimes one long word or link. */
+	overflow-wrap: break-word;
 }
 
 .page > h1 {
@@ -316,6 +318,7 @@ details.section {
 
 .debt-summary {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-2);
 	margin-block: var(--space-5) var(--space-2);
 }
@@ -327,6 +330,22 @@ details.section {
 
 .ledger.big > .ledger-amount {
 	font-weight: 500;
+}
+
+/* The debt's name is never cut off: it wraps beside the amount. */
+.ledger.big > .ledger-name {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.ledger.big > .coin {
+	align-self: baseline;
+}
+
+.debt-note {
+	margin: var(--space-2) 0 0;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
 }
 
 /* Answer panels: four equal choices, one opened at a time by the person. */
