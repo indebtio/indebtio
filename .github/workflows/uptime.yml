@@ -1,6 +1,8 @@
 name: Uptime
 
-# GitHub emails whoever last changed the schedule when a run fails. It's free
+# The second uptime check, from outside Cloudflare. The main one is the landing
+# page Worker's cron job (apps/site/src/uptime.ts), because GitHub often skips
+# scheduled runs. GitHub emails whoever last changed the schedule when a run fails. It's free
 # for public repositories. GitHub pauses schedules after 60 days without a commit.
 on:
   schedule:
