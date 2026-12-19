@@ -22,7 +22,7 @@ async function call(key: string | null, method: string, path: string, body?: unk
 
 async function account(canWrite = true) {
 	const { id } = await createUser(env.DB, "Maja");
-	await updateUser(env.DB, id, { home_currency: "EUR", country: "DK", timezone: "Europe/Dublin" });
+	await updateUser(env.DB, id, { home_currency: "EUR", timezone: "Europe/Dublin" });
 	return { id, key: await createApiKey(env.DB, id, { name: "Script", canWrite }) };
 }
 
