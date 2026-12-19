@@ -30,7 +30,6 @@ export type WebhookDeleted = {
 export type Account = {
 	displayName: string;
 	homeCurrency: string | null;
-	country: string | null;
 	timezone: string | null;
 	retentionMonths: number;
 	/** ISO 8601 date and time, UTC */
@@ -182,7 +181,6 @@ export type DebtDetail = {
 	status: string;
 	closeReason: string | null;
 	closedAt: string | null;
-	country: string | null;
 	hasDebtPage: boolean;
 	/** ISO 8601 date and time, UTC */
 	createdAt: string;
@@ -298,7 +296,6 @@ export type Debt = {
 		status: string;
 		closeReason: string | null;
 		closedAt: string | null;
-		country: string | null;
 		hasDebtPage: boolean;
 		/** ISO 8601 date and time, UTC */
 		createdAt: string;
@@ -335,7 +332,6 @@ export type DebtCreated = {
 		status: string;
 		closeReason: string | null;
 		closedAt: string | null;
-		country: string | null;
 		hasDebtPage: boolean;
 		/** ISO 8601 date and time, UTC */
 		createdAt: string;
@@ -377,7 +373,6 @@ export type DebtDeleted = {
 		status: string;
 		closeReason: string | null;
 		closedAt: string | null;
-		country: string | null;
 		hasDebtPage: boolean;
 		/** ISO 8601 date and time, UTC */
 		createdAt: string;
@@ -414,7 +409,6 @@ export type Debts = {
 		status: string;
 		closeReason: string | null;
 		closedAt: string | null;
-		country: string | null;
 		hasDebtPage: boolean;
 		/** ISO 8601 date and time, UTC */
 		createdAt: string;
@@ -489,7 +483,6 @@ export type Payment = {
 		status: string;
 		closeReason: string | null;
 		closedAt: string | null;
-		country: string | null;
 		hasDebtPage: boolean;
 		/** ISO 8601 date and time, UTC */
 		createdAt: string;
@@ -559,8 +552,6 @@ export type UpdateAccountInput = {
 	displayName?: string;
 	/** ISO 4217 code, e.g. EUR, USD, GBP */
 	homeCurrency?: string;
-	/** ISO 3166-1 alpha-2 code, e.g. DK */
-	country?: string;
 	/** IANA timezone, e.g. Europe/Copenhagen */
 	timezone?: string;
 	/** Months to keep closed debts before automatic deletion */
@@ -771,7 +762,7 @@ export const operations = {
 		path: "/account",
 		summary: "Change your account settings",
 		required: [],
-		fields: { displayName: "string", homeCurrency: "string", country: "string", timezone: "string", retentionMonths: "number" },
+		fields: { displayName: "string", homeCurrency: "string", timezone: "string", retentionMonths: "number" },
 	},
 	getBriefing: {
 		method: "GET",

@@ -72,7 +72,6 @@ it("exports everything, deletes one debt after a confirmation, and then the acco
 	const { token, browser, userId } = await connectSession("Maja", ["read", "write"]);
 	await callTool(token, "update_account", {
 		homeCurrency: "EUR",
-		country: "IE",
 		timezone: "Europe/Dublin",
 		retentionMonths: 36,
 	});

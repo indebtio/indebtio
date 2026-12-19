@@ -99,11 +99,6 @@
 										"description": "ISO 4217 code, e.g. EUR, USD, GBP",
 										"type": "string"
 									},
-									"country": {
-										"description": "ISO 3166-1 alpha-2 code, e.g. DK",
-										"type": "string",
-										"pattern": "^[A-Za-z]{2}$"
-									},
 									"timezone": {
 										"description": "IANA timezone, e.g. Europe/Copenhagen",
 										"type": "string"
@@ -2461,12 +2456,6 @@
 							"null"
 						]
 					},
-					"country": {
-						"type": [
-							"string",
-							"null"
-						]
-					},
 					"timezone": {
 						"type": [
 							"string",
@@ -2490,7 +2479,6 @@
 				"required": [
 					"displayName",
 					"homeCurrency",
-					"country",
 					"timezone",
 					"retentionMonths",
 					"createdAt",
@@ -3166,12 +3154,6 @@
 							}
 						]
 					},
-					"country": {
-						"type": [
-							"string",
-							"null"
-						]
-					},
 					"hasDebtPage": {
 						"type": "boolean"
 					},
@@ -3559,7 +3541,6 @@
 					"status",
 					"closeReason",
 					"closedAt",
-					"country",
 					"hasDebtPage",
 					"createdAt",
 					"payments",
@@ -3688,12 +3669,6 @@
 									}
 								]
 							},
-							"country": {
-								"type": [
-									"string",
-									"null"
-								]
-							},
 							"hasDebtPage": {
 								"type": "boolean"
 							},
@@ -3717,7 +3692,6 @@
 							"status",
 							"closeReason",
 							"closedAt",
-							"country",
 							"hasDebtPage",
 							"createdAt"
 						],
@@ -3847,12 +3821,6 @@
 									}
 								]
 							},
-							"country": {
-								"type": [
-									"string",
-									"null"
-								]
-							},
 							"hasDebtPage": {
 								"type": "boolean"
 							},
@@ -3876,7 +3844,6 @@
 							"status",
 							"closeReason",
 							"closedAt",
-							"country",
 							"hasDebtPage",
 							"createdAt"
 						],
@@ -4034,12 +4001,6 @@
 									}
 								]
 							},
-							"country": {
-								"type": [
-									"string",
-									"null"
-								]
-							},
 							"hasDebtPage": {
 								"type": "boolean"
 							},
@@ -4063,7 +4024,6 @@
 							"status",
 							"closeReason",
 							"closedAt",
-							"country",
 							"hasDebtPage",
 							"createdAt"
 						],
@@ -4195,12 +4155,6 @@
 										}
 									]
 								},
-								"country": {
-									"type": [
-										"string",
-										"null"
-									]
-								},
 								"hasDebtPage": {
 									"type": "boolean"
 								},
@@ -4241,7 +4195,6 @@
 								"status",
 								"closeReason",
 								"closedAt",
-								"country",
 								"hasDebtPage",
 								"createdAt"
 							],
@@ -4523,12 +4476,6 @@
 									}
 								]
 							},
-							"country": {
-								"type": [
-									"string",
-									"null"
-								]
-							},
 							"hasDebtPage": {
 								"type": "boolean"
 							},
@@ -4552,7 +4499,6 @@
 							"status",
 							"closeReason",
 							"closedAt",
-							"country",
 							"hasDebtPage",
 							"createdAt"
 						],

@@ -24,7 +24,6 @@ export interface DebtRow {
 	counterparty_name: string;
 	amount_minor: number;
 	currency: string;
-	country: string | null;
 	lent_on: string;
 	due_on: string | null;
 	note: string | null;
@@ -92,7 +91,6 @@ export function debtView(debt: DebtWithBalance, timeZone?: string | null) {
 		status: debt.status,
 		closeReason: debt.close_reason,
 		closedAt: debt.closed_at,
-		country: debt.country,
 		hasDebtPage: debt.direction === "owed_to_me",
 		createdAt: debt.created_at,
 	};
@@ -124,7 +122,6 @@ export interface CreateDebtInput {
 	lentOn?: string;
 	dueOn?: string;
 	note?: string;
-	country?: string;
 	/** Makes retries safe: a second call with the same id returns the first debt. */
 	requestId?: string;
 	/** Records it even if a debt just like it was recorded minutes ago. */
@@ -211,8 +208,8 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 		db
 			.prepare(
 				`INSERT INTO debts (id, user_id, direction, counterparty_name, amount_minor, currency,
-				   country, lent_on, due_on, note, request_id)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				   lent_on, due_on, note, request_id)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			)
 			.bind(
 				id,
@@ -221,7 +218,6 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 				name,
 				amountMinor,
 				currency,
-				(input.country ?? user.country)?.toUpperCase() ?? null,
 				lentOn,
 				dueOn,
 				cleanNote(input.note),

@@ -4,7 +4,6 @@ export interface User {
 	id: string;
 	display_name: string;
 	home_currency: string | null;
-	country: string | null;
 	timezone: string | null;
 	retention_months: 3 | 12 | 36;
 	/** When get_briefing last ran; its news starts after this. */
@@ -26,9 +25,7 @@ export interface PasskeyCredential {
 	transports: string | null;
 }
 
-export type ProfileUpdate = Partial<
-	Pick<User, "display_name" | "home_currency" | "country" | "timezone">
->;
+export type ProfileUpdate = Partial<Pick<User, "display_name" | "home_currency" | "timezone">>;
 
 export async function getUser(db: D1Database, id: string): Promise<User | null> {
 	return db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first<User>();
