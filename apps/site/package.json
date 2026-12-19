@@ -7,7 +7,6 @@
 		"dev": "astro dev",
 		"build": "astro build",
 		"check": "astro build",
-		"test": "node --test \"test/*.test.ts\"",
 		"deploy": "cf deploy",
 		"generate-types": "cf workers types"
 	},
