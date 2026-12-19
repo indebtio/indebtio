@@ -11,38 +11,83 @@ import type { User } from "../db/users.ts";
 /** The app that sent the user here, when they arrive from an assistant's sign-in. */
 export type ConnectingClient = { name: string; domain?: string };
 
-/** The coin mark (packages/brand/mark.svg) and the name. */
+/** packages/brand/wordmark.svg: the coin and INDEBTIO, as outlines. */
 export function Wordmark(props: { href?: string }) {
-	const mark = (
-		<svg class="wordmark-mark" viewBox="0 0 64 64" aria-hidden="true">
-			<path d="M30 8A20 20 0 0 0 30 48Z" />
-			<path d="M34 16A20 20 0 0 1 34 56Z" />
+	const svg = (
+		<svg viewBox="10 8 316 48" role="img" aria-label="Indebtio">
+			<g class="coin-halves">
+				<path d="M30 8A20 20 0 0 0 30 48Z" />
+				<path d="M34 16A20 20 0 0 1 34 56Z" />
+			</g>
+			<path d="M83.13 49.75L73.88 49.75L73.88 14.25L83.13 14.25L83.13 49.75ZM98.42 49.75L89.84 49.75L89.84 14.25L98.06 14.25L110.98 30.73Q111.34 31.15 111.93 31.92Q112.53 32.7 113.1 33.5Q113.66 34.3 113.92 34.76L113.92 34.76L114.18 34.71Q114.18 33.58 114.18 32.52Q114.18 31.46 114.18 30.73L114.18 30.73L114.18 14.25L122.76 14.25L122.76 49.75L114.59 49.75L100.9 32.39Q100.23 31.56 99.64 30.68Q99.04 29.8 98.68 29.24L98.68 29.24L98.42 29.29Q98.42 30.11 98.42 30.97Q98.42 31.82 98.42 32.39L98.42 32.39L98.42 49.75ZM144.31 49.75L129.48 49.75L129.48 14.25L144.31 14.25Q150.09 14.25 154.1 16.16Q158.1 18.07 160.2 21.98Q162.29 25.88 162.29 31.97L162.29 31.97Q162.29 38.02 160.2 41.97Q158.1 45.93 154.1 47.84Q150.09 49.75 144.31 49.75L144.31 49.75ZM138.73 21.48L138.73 42.52L144.2 42.52Q146.37 42.52 147.98 41.9Q149.58 41.28 150.66 40.09Q151.75 38.9 152.26 37.14Q152.78 35.38 152.78 33.11L152.78 33.11L152.78 30.94Q152.78 28.62 152.26 26.86Q151.75 25.1 150.66 23.91Q149.58 22.72 147.98 22.1Q146.37 21.48 144.2 21.48L144.2 21.48L138.73 21.48ZM197.22 49.75L167.56 49.75L167.56 14.25L196.86 14.25L196.86 21.48L176.81 21.48L176.81 28.15L194.33 28.15L194.33 35.23L176.81 35.23L176.81 42.52L197.22 42.52L197.22 49.75ZM224.4 49.75L202.54 49.75L202.54 14.25L224.25 14.25Q226.99 14.25 229.21 15.34Q231.43 16.42 232.75 18.38Q234.06 20.35 234.06 22.98L234.06 22.98Q234.06 25.31 233.26 26.96Q232.46 28.62 231.15 29.65Q229.83 30.68 228.17 31.2L228.17 31.2L228.17 31.41Q230.09 31.82 231.64 32.88Q233.19 33.94 234.09 35.75Q234.99 37.55 234.99 40.14L234.99 40.14Q234.99 43.19 233.55 45.33Q232.1 47.48 229.72 48.61Q227.35 49.75 224.4 49.75L224.4 49.75ZM211.79 34.92L211.79 42.62L221.87 42.62Q223.52 42.62 224.53 41.64Q225.54 40.66 225.54 38.64L225.54 38.64Q225.54 37.55 225.1 36.7Q224.66 35.85 223.81 35.38Q222.95 34.92 221.71 34.92L221.71 34.92L211.79 34.92ZM211.79 21.12L211.79 28.36L221.04 28.36Q222.18 28.36 222.98 27.89Q223.78 27.43 224.22 26.6Q224.66 25.77 224.66 24.64L224.66 24.64Q224.66 22.98 223.68 22.05Q222.7 21.12 221.2 21.12L221.2 21.12L211.79 21.12ZM258.14 49.75L248.9 49.75L248.9 21.85L237.37 21.85L237.37 14.25L269.67 14.25L269.67 21.85L258.14 21.85L258.14 49.75ZM283.1 49.75L273.85 49.75L273.85 14.25L283.1 14.25L283.1 49.75ZM306.87 50.37L306.87 50.37Q301.03 50.37 296.87 48.33Q292.71 46.29 290.49 42.21Q288.27 38.12 288.27 31.97L288.27 31.97Q288.27 25.82 290.49 21.77Q292.71 17.71 296.87 15.67Q301.03 13.63 306.87 13.63L306.87 13.63Q312.71 13.63 316.87 15.67Q321.03 17.71 323.25 21.77Q325.48 25.82 325.48 31.97L325.48 31.97Q325.48 38.12 323.25 42.21Q321.03 46.29 316.87 48.33Q312.71 50.37 306.87 50.37ZM306.87 43.14L306.87 43.14Q309.1 43.14 310.8 42.46Q312.51 41.79 313.67 40.5Q314.83 39.21 315.4 37.35Q315.97 35.49 315.97 33.16L315.97 33.16L315.97 30.89Q315.97 28.51 315.4 26.65Q314.83 24.79 313.67 23.5Q312.51 22.21 310.8 21.54Q309.1 20.86 306.87 20.86L306.87 20.86Q304.6 20.86 302.89 21.54Q301.19 22.21 300.05 23.5Q298.92 24.79 298.35 26.65Q297.78 28.51 297.78 30.89L297.78 30.89L297.78 33.16Q297.78 35.49 298.35 37.35Q298.92 39.21 300.05 40.5Q301.19 41.79 302.89 42.46Q304.6 43.14 306.87 43.14Z" />
 		</svg>
 	);
 	return props.href ? (
-		<a class="wordmark" href={props.href} aria-label="Indebtio">
-			{mark}
-			<span aria-hidden="true">indebtio</span>
+		<a class="wordmark" href={props.href}>
+			{svg}
 		</a>
 	) : (
-		<span class="wordmark">
-			{mark}
-			indebtio
-		</span>
+		<span class="wordmark">{svg}</span>
+	);
+}
+
+/** Who is looking, which decides the links in the header. */
+type Visitor = "flow" | "account" | "debtor" | "anyone";
+
+function Nav({ visitor }: { visitor: Visitor }) {
+	if (visitor === "flow") return null;
+	return (
+		<nav aria-label="Main">
+			{visitor === "debtor" ? (
+				<a href="https://indebtio.com" class="nav-key">
+					What is Indebtio?
+				</a>
+			) : (
+				<>
+					<a href="https://indebtio.com/#how">How it works</a>
+					<a href="https://indebtio.com/#connect">Add to your assistant</a>
+					{visitor === "account" ? (
+						<form method="post" action="/auth/logout">
+							<button type="submit" class="secondary">
+								Sign out
+							</button>
+						</form>
+					) : (
+						<a href="/account" class="nav-key">
+							Your account
+						</a>
+					)}
+				</>
+			)}
+		</nav>
 	);
 }
 
 /**
- * The page frame. During a sign-in or consent flow the wordmark is not a link, so nobody
- * leaves the flow by accident; elsewhere it goes to indebtio.com.
+ * The page frame, shared with indebtio.com (the classes are in packages/brand/brand.css).
+ * The title sits on green. With `rows`, the page continues on paper in full-width rows;
+ * otherwise its one task lies beside the title on a sheet of paper. `below` follows the
+ * sheet, on paper. During a sign-in or consent flow ("flow") the wordmark is not a link
+ * and there is no navigation, so nobody leaves the flow by accident.
  */
 export function Layout(props: {
 	title: string;
-	inFlow?: boolean;
+	heading: Child;
+	lede?: Child;
+	visitor?: Visitor;
+	rows?: boolean;
+	below?: Child;
 	/** Extra scripts from /js, loaded deferred. */
 	scripts?: string[];
-	children: Child;
+	children?: Child;
 }) {
+	const visitor = props.visitor ?? "anyone";
+	const head = (
+		<div class="page-title" data-title>
+			<h1>{props.heading}</h1>
+			{props.lede && <p>{props.lede}</p>}
+		</div>
+	);
 	return (
 		<>
 			{raw("<!DOCTYPE html>")}
@@ -72,22 +117,68 @@ export function Layout(props: {
 					))}
 				</head>
 				<body>
-					<header class="app-header on-brand">
-						<Wordmark href={props.inFlow ? undefined : "https://indebtio.com"} />
+					<a class="skip" href="#main">
+						Skip to content
+					</a>
+					<header class="site-header on-brand">
+						<div class="wrap header-row">
+							<Wordmark href={visitor === "flow" ? undefined : "https://indebtio.com"} />
+							<Nav visitor={visitor} />
+						</div>
 					</header>
-					<main class="page">{props.children}</main>
-					<footer class="app-footer">
-						<p>
-							Indebtio keeps records. It doesn't collect debts, handle money or give legal advice.
-						</p>
-						<p>
-							<a href="https://indebtio.com/privacy">Privacy</a> ·{" "}
-							<a href="https://indebtio.com/terms">Terms</a>
-						</p>
+					<main id="main">
+						{props.rows ? (
+							<>
+								<div class="page-head on-brand">
+									<div class="wrap">{head}</div>
+								</div>
+								<div class="rows wrap">{props.children}</div>
+							</>
+						) : (
+							<>
+								<div class="page-head task on-brand">
+									<div class="wrap">
+										{head}
+										{props.children && (
+											<div class="sheet on-paper" data-sheet>
+												{props.children}
+											</div>
+										)}
+									</div>
+								</div>
+								{props.below && <div class="rows wrap">{props.below}</div>}
+							</>
+						)}
+					</main>
+					<footer class="site-footer on-brand">
+						<div class="wrap footer-row">
+							<Wordmark />
+							<p>
+								Indebtio keeps records. It doesn't collect debts, handle money or give legal advice.
+							</p>
+							<p class="footer-links">
+								<a href="https://indebtio.com/privacy">Privacy</a>
+								<a href="https://indebtio.com/terms">Terms</a>
+								<a href="mailto:support@indebt.io">support@indebt.io</a>
+							</p>
+						</div>
 					</footer>
 				</body>
 			</html>
 		</>
+	);
+}
+
+/** One subject on a page of rows: its heading and explanation beside its controls. */
+export function Row(props: { id: string; title: Child; about?: Child; children?: Child }) {
+	return (
+		<section class="row" aria-labelledby={props.id}>
+			<div class="row-head">
+				<h2 id={props.id}>{props.title}</h2>
+				{props.about && <p>{props.about}</p>}
+			</div>
+			<div class="row-body">{props.children}</div>
+		</section>
 	);
 }
 
@@ -120,12 +211,11 @@ function ErrorSlot(props: { message?: string }) {
 
 export function HomePage() {
 	return (
-		<Layout title="Indebtio">
-			<h1>Indebtio lives in your AI assistant</h1>
-			<p class="lede">
-				Add this address to Claude, ChatGPT or another assistant. The first time it connects, you
-				sign in here.
-			</p>
+		<Layout
+			title="Indebtio"
+			heading="Indebtio lives in your AI assistant"
+			lede="Add this address to Claude, ChatGPT or another assistant. The first time it connects, you sign in here."
+		>
 			<p class="address mono">https://indebt.io/mcp</p>
 			<div class="actions">
 				<a class="button primary" href="https://indebtio.com/#connect">
@@ -171,14 +261,17 @@ export function LoginPage(props: {
 	client?: ConnectingClient;
 }) {
 	return (
-		<Layout title="Sign in" inFlow>
-			{props.client && <ClientContext client={props.client} />}
-			<h1>{props.client ? "Sign in to continue" : "Sign in to Indebtio"}</h1>
-			<p class="lede">
-				{props.google
+		<Layout
+			title="Sign in"
+			visitor="flow"
+			heading={props.client ? "Sign in to continue" : "Sign in to Indebtio"}
+			lede={
+				props.google
 					? "No password needed. Use the passkey on your phone, computer or password manager, or your Google account."
-					: "No password and no email. Use the passkey on your phone, computer or password manager."}
-			</p>
+					: "No password and no email. Use the passkey on your phone, computer or password manager."
+			}
+		>
+			{props.client && <ClientContext client={props.client} />}
 			<ErrorSlot message={props.error} />
 			<div class="stack">
 				<button type="button" class="primary wide" data-passkey-login data-next={props.next}>
@@ -252,9 +345,12 @@ export function LoginPage(props: {
 /** After signing in with a Google account Indebtio doesn't know: new here, or already have an account? */
 export function GoogleSignUpPage(props: { name: string; next: string }) {
 	return (
-		<Layout title="Create an account" inFlow>
-			<h1>New to Indebtio?</h1>
-			<p class="lede">No account uses this Google account yet.</p>
+		<Layout
+			title="Create an account"
+			visitor="flow"
+			heading="New to Indebtio?"
+			lede="No account uses this Google account yet."
+		>
 			<form class="stack" method="post" action="/auth/google/create">
 				<div class="field">
 					<label for="name">Your first name</label>
@@ -294,12 +390,12 @@ export function GoogleSignUpPage(props: { name: string; next: string }) {
 /** Recovery codes with copy and download. auth.js builds the same markup after sign-up. */
 export function RecoveryCodes(props: { codes: string[]; next: string; heading: string }) {
 	return (
-		<Layout title="Recovery codes">
-			<h1>{props.heading}</h1>
-			<p class="lede">
-				Save these recovery codes somewhere safe, like a password manager. Each one signs you in
-				once if you lose your passkey. They won't be shown again.
-			</p>
+		<Layout
+			title="Recovery codes"
+			visitor="flow"
+			heading={props.heading}
+			lede="Save these recovery codes somewhere safe, like a password manager. Each one signs you in once if you lose your passkey. They won't be shown again."
+		>
 			<ol class="codes" data-codes>
 				{props.codes.map((code) => (
 					<li>{code}</li>
@@ -353,20 +449,21 @@ export function AccountPage(props: {
 	const low = !noCodes && props.recoveryCodesLeft <= 2;
 	const onlyGoogle = props.google && props.passkeys === 0 && noCodes;
 	return (
-		<Layout title="Your account" scripts={["/js/push.js"]}>
-			<h1>Hi {props.user.display_name}</h1>
-			<p class="lede">
-				Everything else happens in your AI assistant. This page is for your sign-in, connections and
-				data.
-			</p>
+		<Layout
+			title="Your account"
+			visitor="account"
+			rows
+			scripts={["/js/push.js"]}
+			heading={`Hi ${props.user.display_name}`}
+			lede="Everything else happens in your AI assistant. This page is for your sign-in, connections and data."
+		>
 			{props.notice && (
 				<p class="notice" role="status">
 					{props.notice}
 				</p>
 			)}
 			<ErrorSlot message={props.error} />
-			<section class="section" aria-labelledby="signin-title">
-				<h2 id="signin-title">Sign-in methods</h2>
+			<Row id="signin-title" title="Sign-in methods">
 				<dl class="facts">
 					<Fact name="Passkeys" value={props.passkeys} />
 					{props.google && <Fact name="Google" value="connected" />}
@@ -382,23 +479,25 @@ export function AccountPage(props: {
 						case you lose your Google account.
 					</p>
 				)}
-				<button type="button" class="wide" data-passkey-add>
-					Add a passkey on this device
-				</button>
-				{props.canConnectGoogle && (
-					<form method="post" action="/auth/google/connect">
-						<button type="submit" class="secondary wide">
-							Connect Google
-						</button>
-					</form>
-				)}
-				{props.google && !onlyGoogle && (
-					<form method="post" action="/account/google/remove">
-						<button type="submit" class="secondary wide">
-							Disconnect Google
-						</button>
-					</form>
-				)}
+				<div class="actions">
+					<button type="button" class="secondary" data-passkey-add>
+						Add a passkey on this device
+					</button>
+					{props.canConnectGoogle && (
+						<form method="post" action="/auth/google/connect">
+							<button type="submit" class="secondary">
+								Connect Google
+							</button>
+						</form>
+					)}
+					{props.google && !onlyGoogle && (
+						<form method="post" action="/account/google/remove">
+							<button type="submit" class="secondary">
+								Disconnect Google
+							</button>
+						</form>
+					)}
+				</div>
 				<details>
 					<summary>{noCodes ? "Make recovery codes" : "Make new recovery codes"}</summary>
 					<form class="stack" method="post" action="/account/recovery-codes">
@@ -407,21 +506,20 @@ export function AccountPage(props: {
 								? "Each code signs you in once if you can't sign in any other way. You'll see them once, so save them somewhere safe."
 								: "New codes cancel all your old ones, including any you've saved. You'll see the new ones once."}
 						</p>
-						<button type="submit" class="secondary wide">
+						<button type="submit" class="secondary">
 							{noCodes ? "Make recovery codes" : "Cancel old codes and make new ones"}
 						</button>
 					</form>
 				</details>
-			</section>
-			<section class="section" aria-labelledby="assistants-title">
-				<h2 id="assistants-title">Connected assistants</h2>
+			</Row>
+			<Row id="assistants-title" title="Connected assistants">
 				{props.assistants.length === 0 ? (
 					<p>
 						None yet. <a href="https://indebtio.com/#connect">How to add Indebtio to one</a>
 					</p>
 				) : (
 					props.assistants.map((a) => (
-						<form class="stack" method="post" action="/account/assistants/remove">
+						<form class="item" method="post" action="/account/assistants/remove">
 							<input type="hidden" name="grantId" value={a.grantId} />
 							<p>
 								<strong>{a.name}</strong>
@@ -431,42 +529,47 @@ export function AccountPage(props: {
 									connected {connectedOn.format(a.connectedAt)}
 								</span>
 							</p>
-							<button type="submit" class="secondary wide" aria-label={`Disconnect ${a.name}`}>
+							<button type="submit" class="secondary" aria-label={`Disconnect ${a.name}`}>
 								Disconnect
 							</button>
 						</form>
 					))
 				)}
-			</section>
-			<section class="section" aria-labelledby="push-title" data-push data-key={props.pushKey}>
-				<h2 id="push-title">Notifications</h2>
-				<p>
-					Get a notification when a reminder is due, with your message ready to send, and when
-					someone answers on a debt page.
-				</p>
-				<dl class="facts">
-					<Fact name="Devices with notifications" value={props.notificationDevices} />
-				</dl>
-				<p class="notice" role="status" data-push-status hidden />
-				<p class="notice" data-push-ios hidden>
-					On iPhone, notifications work once indebt.io is on your Home Screen: tap Share, then Add
-					to Home Screen, then open Indebtio from there and come back to this page.
-				</p>
-				<button type="button" class="wide" data-push-on>
-					Turn on notifications on this device
-				</button>
-				<button type="button" class="secondary wide" data-push-off hidden>
-					Turn off notifications on this device
-				</button>
-			</section>
-			<section class="section" aria-labelledby="keys-title">
-				<h2 id="keys-title">API keys</h2>
-				<p>
-					For your own scripts. If you only use an assistant, you don't need one.{" "}
-					<a href="/api/v1/openapi.json">API description</a>
-				</p>
+			</Row>
+			<Row
+				id="push-title"
+				title="Notifications"
+				about="Get a notification when a reminder is due, with your message ready to send, and when someone answers on a debt page."
+			>
+				<div class="stack" data-push data-key={props.pushKey}>
+					<dl class="facts">
+						<Fact name="Devices with notifications" value={props.notificationDevices} />
+					</dl>
+					<p class="notice" role="status" data-push-status hidden />
+					<p class="notice" data-push-ios hidden>
+						On iPhone, notifications work once indebt.io is on your Home Screen: tap Share, then Add
+						to Home Screen, then open Indebtio from there and come back to this page.
+					</p>
+					<button type="button" class="secondary" data-push-on>
+						Turn on notifications on this device
+					</button>
+					<button type="button" class="secondary" data-push-off hidden>
+						Turn off notifications on this device
+					</button>
+				</div>
+			</Row>
+			<Row
+				id="keys-title"
+				title="API keys"
+				about={
+					<>
+						For your own scripts. If you only use an assistant, you don't need one.{" "}
+						<a href="https://indebtio.com/docs">Developer docs</a>
+					</>
+				}
+			>
 				{props.apiKeys.map((key) => (
-					<form class="stack" method="post" action="/account/keys/remove">
+					<form class="item" method="post" action="/account/keys/remove">
 						<input type="hidden" name="id" value={key.id} />
 						<p>
 							<strong>{key.name}</strong>
@@ -478,7 +581,7 @@ export function AccountPage(props: {
 									: "never used"}
 							</span>
 						</p>
-						<button type="submit" class="secondary wide" aria-label={`Delete ${key.name}`}>
+						<button type="submit" class="secondary" aria-label={`Delete ${key.name}`}>
 							Delete
 						</button>
 					</form>
@@ -494,19 +597,18 @@ export function AccountPage(props: {
 							<input type="checkbox" name="write" value="yes" />
 							<span>It may also create, change and delete debts</span>
 						</label>
-						<button type="submit" class="secondary wide">
+						<button type="submit" class="secondary">
 							Make the key
 						</button>
 					</form>
 				</details>
-			</section>
-			<section class="section" aria-labelledby="data-title">
-				<h2 id="data-title">Your data</h2>
-				<p>
-					Closed debts are deleted after {props.user.retention_months} months. Ask your assistant to
-					change that to 3, 12 or 36 months. You can download a copy of everything at any time.
-				</p>
-				<div class="actions split">
+			</Row>
+			<Row
+				id="data-title"
+				title="Your data"
+				about={`Closed debts are deleted after ${props.user.retention_months} months. Ask your assistant to change that to 3, 12 or 36 months. You can download a copy of everything at any time.`}
+			>
+				<div class="actions">
 					<a class="button secondary" href="/account/export.json" download>
 						All data (JSON)
 					</a>
@@ -525,17 +627,12 @@ export function AccountPage(props: {
 							<input type="checkbox" name="confirm" value="yes" required />
 							<span>Delete my account and all my debts</span>
 						</label>
-						<button type="submit" class="secondary wide">
+						<button type="submit" class="secondary">
 							Delete my account
 						</button>
 					</form>
 				</details>
-			</section>
-			<form class="section" method="post" action="/auth/logout">
-				<button type="submit" class="secondary wide">
-					Sign out
-				</button>
-			</form>
+			</Row>
 		</Layout>
 	);
 }
@@ -545,9 +642,12 @@ export function ConsentPage(props: { details: ConsentDescription; handle: string
 	// Every request to Indebtio needs "read", so it isn't offered as a choice.
 	const optional = details.scope.filter((scope) => scope !== "read");
 	return (
-		<Layout title="Allow access" inFlow>
-			<h1>Allow {details.clientName} to use your Indebtio account?</h1>
-			<p class="lede">Signed in as {props.user.display_name}.</p>
+		<Layout
+			title="Allow access"
+			visitor="flow"
+			heading={`Allow ${details.clientName} to use your Indebtio account?`}
+			lede={`Signed in as ${props.user.display_name}.`}
+		>
 			<dl class="facts">
 				<Fact
 					name="Published by"
@@ -610,14 +710,10 @@ function scopeLabel(scope: string): string {
 
 export function ApiKeyPage(props: { apiKey: string }) {
 	return (
-		<Layout title="Your API key">
-			<h1>Your API key</h1>
-			<p class="lede">Copy it now. It isn't shown again.</p>
-			<p>
-				<code style="overflow-wrap: anywhere">{props.apiKey}</code>
-			</p>
+		<Layout title="Your API key" heading="Your API key" lede="Copy it now. It isn't shown again.">
+			<p class="address mono">{props.apiKey}</p>
 			<p>Anyone who has it can use your account, so keep it out of chats and shared code.</p>
-			<a class="button" href="/account">
+			<a class="button primary" href="/account">
 				Done
 			</a>
 		</Layout>
@@ -626,9 +722,12 @@ export function ApiKeyPage(props: { apiKey: string }) {
 
 export function AccountDeletedPage() {
 	return (
-		<Layout title="Account deleted">
-			<h1>Your account is deleted</h1>
-			<p class="lede">Your debts and the pages you shared are gone too.</p>
+		<Layout
+			title="Account deleted"
+			visitor="flow"
+			heading="Your account is deleted"
+			lede="Your debts and the pages you shared are gone too."
+		>
 			<p>
 				You can remove Indebtio from your assistant's settings. Your browser or password manager may
 				still list the passkey; you can delete it there.
@@ -639,9 +738,12 @@ export function AccountDeletedPage() {
 
 export function ErrorPage(props: { message: string }) {
 	return (
-		<Layout title="Something went wrong" inFlow>
-			<h1>Something went wrong</h1>
-			<p class="lede">{props.message}</p>
+		<Layout
+			title="Something went wrong"
+			visitor="flow"
+			heading="Something went wrong"
+			lede={props.message}
+		>
 			<p>
 				Close this window, go back to your assistant and start connecting again. If it keeps
 				happening, the <a href="https://indebtio.com/#connect">setup steps</a> may help.
@@ -664,13 +766,16 @@ export function NudgePage(props: {
 	const toMe = props.direction === "owed_to_me";
 	const encoded = encodeURIComponent(text);
 	return (
-		<Layout title={toMe ? `Nudge ${name}` : `You owe ${name}`} scripts={["/js/share.js"]}>
-			<h1>{toMe ? `Time to nudge ${name}` : `Reminder: you owe ${name}`}</h1>
-			<p class="lede">
-				{toMe
+		<Layout
+			title={toMe ? `Nudge ${name}` : `You owe ${name}`}
+			scripts={["/js/share.js"]}
+			heading={toMe ? `Time to nudge ${name}` : `Reminder: you owe ${name}`}
+			lede={
+				toMe
 					? `About ${props.balance}. Send this from your own chat app; Indebtio doesn't send anything for you.`
-					: `${props.balance} is left to pay. Here's the note you asked for.`}
-			</p>
+					: `${props.balance} is left to pay. Here's the note you asked for.`
+			}
+		>
 			{props.sentAt && (
 				<p class="notice done" role="status">
 					Marked as sent.

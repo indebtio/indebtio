@@ -15,7 +15,7 @@ import {
 } from "../core/abuse.ts";
 import { DomainError } from "../core/errors.ts";
 import { productCounts, type ProductCount } from "../core/stats.ts";
-import { Layout } from "./pages.tsx";
+import { Layout, Row } from "./pages.tsx";
 
 type AdminEnv = { Bindings: Env; Variables: { operator: string } };
 
@@ -90,13 +90,17 @@ function AdminPage(props: {
 }) {
 	const waiting = props.accounts.reduce((sum, a) => sum + a.waiting, 0);
 	return (
-		<Layout title="Abuse reports">
-			<h1>Abuse reports</h1>
-			<p class="lede">
-				{waiting === 0
+		<Layout
+			title="Abuse reports"
+			visitor="flow"
+			rows
+			heading="Abuse reports"
+			lede={
+				waiting === 0
 					? "Nothing is waiting for review."
-					: `${waiting} ${waiting === 1 ? "debt is" : "debts are"} waiting for review.`}
-			</p>
+					: `${waiting} ${waiting === 1 ? "debt is" : "debts are"} waiting for review.`
+			}
+		>
 			{props.error && (
 				<p class="notice error" role="alert">
 					{props.error}
@@ -105,8 +109,7 @@ function AdminPage(props: {
 			{props.accounts.map((account) => (
 				<Account account={account} />
 			))}
-			<section class="section" aria-labelledby="counts-title">
-				<h2 id="counts-title">In use</h2>
+			<Row id="counts-title" title="In use" about="Deleted accounts and debts aren't counted.">
 				<dl class="facts">
 					{props.counts.map((count) => (
 						<div>
@@ -117,8 +120,7 @@ function AdminPage(props: {
 						</div>
 					))}
 				</dl>
-				<p class="hint">Deleted accounts and debts aren't counted.</p>
-			</section>
+			</Row>
 			<p class="hint">
 				Signed in as {props.operator}. Only read what you need to judge a report. An account with{" "}
 				{REPORTS_TO_BLOCK} debts waiting can't make new debt pages until they're reviewed.
@@ -130,26 +132,27 @@ function AdminPage(props: {
 function Account({ account }: { account: ReportedAccount }) {
 	const blocked = Boolean(account.blockedAt);
 	return (
-		<section class="section" aria-labelledby={`account-${account.userId}`}>
-			<h2 id={`account-${account.userId}`}>{account.name}</h2>
-			<p class="hint">
-				Account since {date(account.since)}.{" "}
-				{account.blockedAt
+		<Row
+			id={`account-${account.userId}`}
+			title={account.name}
+			about={`Account since ${date(account.since)}. ${
+				account.blockedAt
 					? `Blocked from new debt pages since ${date(account.blockedAt)}.`
 					: account.waiting >= REPORTS_TO_BLOCK
 						? "Can't make new debt pages until these are reviewed."
-						: ""}
-			</p>
+						: ""
+			}`}
+		>
 			{account.debts.map((debt) => (
 				<Report debt={debt} />
 			))}
 			<form method="post" action="/admin/block">
 				<input type="hidden" name="userId" value={account.userId} />
-				<button type="submit" name="block" value={blocked ? "no" : "yes"} class="secondary wide">
+				<button type="submit" name="block" value={blocked ? "no" : "yes"} class="secondary">
 					{blocked ? "Unblock this account" : "Block new debt pages"}
 				</button>
 			</form>
-		</section>
+		</Row>
 	);
 }
 
@@ -184,10 +187,10 @@ function Report({ debt }: { debt: ReportedDebt }) {
 					<form method="post" action="/admin/review" class="stack">
 						<input type="hidden" name="debtId" value={debt.debtId} />
 						<input type="hidden" name="reportedAt" value={debt.reportedAt} />
-						<button type="submit" name="decision" value="uphold" class="primary wide">
+						<button type="submit" name="decision" value="uphold" class="primary">
 							Keep reminders paused
 						</button>
-						<button type="submit" name="decision" value="dismiss" class="secondary wide">
+						<button type="submit" name="decision" value="dismiss" class="secondary">
 							No problem, let reminders resume
 						</button>
 					</form>

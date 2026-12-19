@@ -46,8 +46,8 @@
 
 	// The same markup as RecoveryCodes in src/web/pages.tsx, built after sign-up.
 	function showRecoveryCodes(codes, next) {
-		const main = document.querySelector("main");
-		main.replaceChildren();
+		const title = document.querySelector("[data-title]");
+		const sheet = document.querySelector("[data-sheet]");
 		const el = (tag, props = {}, text) => {
 			const node = Object.assign(document.createElement(tag), props);
 			if (text) node.textContent = text;
@@ -65,19 +65,22 @@
 		const status = el("p", { className: "hint" });
 		status.setAttribute("role", "status");
 		status.dataset.codesStatus = "";
-		main.append(
-			el("h1", {}, "Welcome to Indebtio"),
+		const heading = el("h1", { tabIndex: -1 }, "Welcome to Indebtio");
+		title.replaceChildren(
+			heading,
 			el(
 				"p",
-				{ className: "lede" },
+				{},
 				"Save these recovery codes somewhere safe, like a password manager. Each one signs you in once if you lose your passkey. They won't be shown again.",
 			),
+		);
+		sheet.replaceChildren(
 			list,
 			actions,
 			status,
 			el("a", { className: "button primary wide", href: next }, "I've saved them, continue"),
 		);
-		main.querySelector("h1").focus?.();
+		heading.focus();
 	}
 
 	// Copy and download for recovery codes, on the server-rendered page and after sign-up.
