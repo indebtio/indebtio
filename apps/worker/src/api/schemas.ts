@@ -16,7 +16,6 @@ const direction = z.enum(["owed_to_me", "owed_by_me"]);
 export const account = z.object({
 	displayName: z.string(),
 	homeCurrency: z.string().nullable(),
-	country: z.string().nullable(),
 	timezone: z.string().nullable(),
 	retentionMonths: z.number(),
 	createdAt: when,
@@ -39,7 +38,6 @@ export const debt = z.object({
 	status: z.string().describe("open, disputed, settled, forgiven or written_off"),
 	closeReason: z.string().nullable(),
 	closedAt: when.nullable(),
-	country: z.string().nullable(),
 	hasDebtPage: z.boolean(),
 	createdAt: when,
 });

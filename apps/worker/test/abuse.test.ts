@@ -192,7 +192,6 @@ it("lets the operator review a report, and tells the user in the briefing", asyn
 	const token = await connect("Maja", ["read", "write"]);
 	await callTool(token, "update_account", {
 		homeCurrency: "EUR",
-		country: "IE",
 		timezone: "Europe/Dublin",
 	});
 	const created = await callTool(token, "create_debt", {

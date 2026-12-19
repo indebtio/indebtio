@@ -57,7 +57,6 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 			name: "update_account",
 			arguments: {
 				homeCurrency: "dkk",
-				country: "dk",
 				timezone: "Europe/Copenhagen",
 			},
 		},
@@ -65,7 +64,6 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 	expect(updated.result.structuredContent).toMatchObject({
 		displayName: "Lars",
 		homeCurrency: "DKK",
-		country: "DK",
 		timezone: "Europe/Copenhagen",
 		onboardingComplete: true,
 	});

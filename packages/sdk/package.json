@@ -1,6 +1,6 @@
 {
 	"name": "@indebtio/sdk",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "TypeScript client and command line for Indebtio, a free tracker for money between people",
 	"license": "MIT",
 	"type": "module",

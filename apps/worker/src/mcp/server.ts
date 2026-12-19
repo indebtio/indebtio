@@ -13,7 +13,7 @@ export type { AuthProps } from "./context.ts";
 
 const INSTRUCTIONS = `Indebtio keeps track of money people owe the user (and money the user owes others), and helps them send kind, respectful reminders. It never collects debts or takes legal action.
 
-When a user connects for the first time, call get_account. If home currency, country or timezone are missing, ask the user and save them with update_account before anything else.
+When a user connects for the first time, call get_account. If home currency or timezone are missing, ask the user and save them with update_account before anything else.
 
 When the user asks what's new or how things stand, call get_briefing. Show amounts with their currency. Indebtio records what both people say and never decides who is right.
 
@@ -41,11 +41,10 @@ function accountView(user: User) {
 	return {
 		displayName: user.display_name,
 		homeCurrency: user.home_currency,
-		country: user.country,
 		timezone: user.timezone,
 		retentionMonths: user.retention_months,
 		createdAt: user.created_at,
-		onboardingComplete: Boolean(user.home_currency && user.country && user.timezone),
+		onboardingComplete: Boolean(user.home_currency && user.timezone),
 	};
 }
 
@@ -69,7 +68,7 @@ export function registerTools(server: McpServer): void {
 		{
 			title: "Get account",
 			description:
-				"Returns the signed-in user's Indebtio account: name, home currency, country, timezone, how long closed debts are kept, and on how many devices push notifications are on. onboardingComplete is false until currency, country and timezone are set.",
+				"Returns the signed-in user's Indebtio account: name, home currency, timezone, how long closed debts are kept, and on how many devices push notifications are on. onboardingComplete is false until currency and timezone are set.",
 			inputSchema: z.object({}),
 			annotations: { readOnlyHint: true },
 		},
@@ -101,12 +100,6 @@ export function registerTools(server: McpServer): void {
 					.refine((code) => currencyCodes.has(code), "Not an ISO 4217 currency code")
 					.optional()
 					.describe("ISO 4217 code, e.g. EUR, USD, GBP"),
-				country: z
-					.string()
-					.regex(/^[A-Za-z]{2}$/)
-					.transform((code) => code.toUpperCase())
-					.optional()
-					.describe("ISO 3166-1 alpha-2 code, e.g. DK"),
 				timezone: z
 					.string()
 					.refine((zone) => timeZones.has(zone), "Not an IANA timezone")
@@ -125,7 +118,6 @@ export function registerTools(server: McpServer): void {
 			const user = await updateUser(env.DB, userId(), {
 				display_name: input.displayName,
 				home_currency: input.homeCurrency,
-				country: input.country,
 				timezone: input.timezone,
 			});
 			if (!user) throw new Error("Account not found");

@@ -6,7 +6,6 @@ async function setUp(name: string) {
 	const token = await connect(name, ["read", "write"]);
 	await callTool(token, "update_account", {
 		homeCurrency: "EUR",
-		country: "IE",
 		timezone: "Europe/Dublin",
 	});
 	return token;

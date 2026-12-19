@@ -46,7 +46,6 @@ export async function exportJson(db: D1Database, user: User) {
 		account: {
 			displayName: user.display_name,
 			homeCurrency: user.home_currency,
-			country: user.country,
 			timezone: user.timezone,
 			retentionMonths: user.retention_months,
 			createdAt: user.created_at,

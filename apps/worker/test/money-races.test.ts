@@ -16,7 +16,6 @@ async function setUp(direction: "owed_to_me" | "owed_by_me" = "owed_by_me") {
 	const { id } = await createUser(env.DB, "Maja");
 	const user = (await updateUser(env.DB, id, {
 		home_currency: "DKK",
-		country: "DK",
 		timezone: "Europe/Copenhagen",
 	}))!;
 	const input = { direction, counterpartyName: "Lars", amount: "1000" };

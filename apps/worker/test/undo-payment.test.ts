@@ -18,7 +18,6 @@ async function setUp() {
 	const { id } = await createUser(env.DB, "Maja");
 	const user = (await updateUser(env.DB, id, {
 		home_currency: "DKK",
-		country: "DK",
 		timezone: "Europe/Copenhagen",
 	}))!;
 	const { debt } = await createDebt(
@@ -136,7 +135,6 @@ it("works by name through the assistant and shows on the debt page", async () =>
 	const token = await connect("Maja", ["read", "write"]);
 	await callTool(token, "update_account", {
 		homeCurrency: "EUR",
-		country: "IE",
 		timezone: "Europe/Dublin",
 	});
 	const created = await callTool(token, "create_debt", {

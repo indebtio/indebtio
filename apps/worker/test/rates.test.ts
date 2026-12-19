@@ -71,7 +71,6 @@ it("records payments in another currency and totals in the home currency", async
 	const { token } = await connectSession("Emma", ["read", "write"]);
 	await callTool(token, "update_account", {
 		homeCurrency: "EUR",
-		country: "IE",
 		timezone: "Europe/Dublin",
 	});
 	await callTool(token, "create_debt", {

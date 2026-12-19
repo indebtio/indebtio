@@ -10,7 +10,6 @@ async function setUp(name: string) {
 	const session = await connectSession(name, ["read", "write"]);
 	await callTool(session.token, "update_account", {
 		homeCurrency: "EUR",
-		country: "IE",
 		timezone: "Europe/Dublin",
 	});
 	const created = await callTool(session.token, "create_debt", {
