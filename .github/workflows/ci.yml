@@ -75,3 +75,7 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != ''
         working-directory: apps/site
         run: pnpm exec cf deploy --message "CI ${GITHUB_SHA::7}"
+      - name: Deploy the uptime check
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: apps/uptime
+        run: pnpm exec cf deploy --message "CI ${GITHUB_SHA::7}"

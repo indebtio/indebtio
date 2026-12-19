@@ -1,16 +1,14 @@
-import { handle } from "@astrojs/cloudflare/handler";
 import { findProblems } from "./uptime.ts";
 
-const APP = "https://indebt.io";
-
 export default {
-	fetch: handle,
-	/** Every 15 minutes (cloudflare.config.ts). Emails again on each run until the app is back. */
+	/** Every 15 minutes (cloudflare.config.ts). Emails again on each run until all is well. */
 	async scheduled(_controller, env) {
-		const problems = await findProblems(APP);
-		if (!problems.length) return;
+		const problems = await findProblems();
+		if (!problems.length) {
+			console.log("uptime: all is well");
+			return;
+		}
 		console.error("uptime: failed", problems);
-		if (!env.ALERT_EMAIL) return;
 		// Free on every Cloudflare plan, because the address is verified in the account.
 		await env.EMAIL.send({
 			from: "alerts@indebt.io",
