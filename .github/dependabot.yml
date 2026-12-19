@@ -10,6 +10,8 @@ updates:
       - dependency-name: vite-plus
       - dependency-name: vite
       - dependency-name: vitest
+      # agents accepts exactly one version, so this moves when agents asks for it.
+      - dependency-name: "@modelcontextprotocol/server"
     groups:
       minor-and-patch:
         update-types: [minor, patch]
