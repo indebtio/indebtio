@@ -150,19 +150,6 @@ export type Briefing = {
 		ratesFrom: string;
 		leftOut: Array<string>;
 	} | null;
-	limitationWarnings: Array<{
-		debtId: string;
-		direction: "owed_to_me" | "owed_by_me";
-		counterpartyName: string;
-		balance: string;
-		dueOn: string | null;
-		/** YYYY-MM-DD */
-		estimatedDate: string;
-		daysLeft: number;
-		warn: boolean;
-		basis: string;
-		disclaimer: string;
-	}>;
 	openDebts: number;
 };
 
@@ -199,15 +186,6 @@ export type DebtDetail = {
 	hasDebtPage: boolean;
 	/** ISO 8601 date and time, UTC */
 	createdAt: string;
-	/** An estimate, not legal advice */
-	limitation: {
-		/** YYYY-MM-DD */
-		estimatedDate: string;
-		daysLeft: number;
-		warn: boolean;
-		basis: string;
-		disclaimer: string;
-	} | null;
 	payments: Array<{
 		id: string;
 		reportedBy: "creditor" | "debtor";

@@ -33,8 +33,8 @@ Indebtio records money owed in both directions, schedules kind reminders, and gi
 ## Capabilities and Constraints
 
 - **Free to run:** nothing may add a per-user or per-message cost (no SMS, paid email, server-side AI or payment processing). Everything runs on Cloudflare's free tier.
-- **Shipped (Milestone 1):** passkey and recovery-code sign-in, OAuth consent for MCP clients, and the account tools `get_account` and `update_account`.
-- **Planned:** debts in both directions, payments in any currency (converted with ECB rates), reminders with a cap of one per debt per 7 days, the daily briefing, the debtor page with acknowledgment (typed name and checkbox), disputes as a message thread, payment plans, a REST API, SDK/CLI, webhooks and docs.
+- **Shipped:** sign-in with passkeys, Google and recovery codes, OAuth consent for MCP clients, debts in both directions, payments in any currency (converted with ECB rates), reminders with a cap of one per debt per 7 days, the daily briefing, the debtor page with acknowledgment (typed name and checkbox), disputes as a message thread, payment plans, export and automatic deletion, a REST API, SDK/CLI, webhooks and docs.
+- **No country-specific law:** it's a tool for saving debts and following up on them. It doesn't apply or estimate legal rules, such as how long a debt can be claimed.
 - **Not in v1:** interest and fees, automatic sending to debtors, group debts, cross-border debts, attachments, Sign in with Apple, business accounts.
 - **Terminology:** "debt" for any amount owed; "creditor" and "debtor" in docs and code, but plain words in UI copy ("you lent", "owes you", "you owe").
 
@@ -57,7 +57,7 @@ Indebtio records money owed in both directions, schedules kind reminders, and gi
 2. Fair to the person who never signed up: minimal data and calm pages.
 3. Free to run, forever. If it costs money per user, it doesn't ship.
 4. Facilitate, don't adjudicate. Record what both sides say; never decide who is right.
-5. International by design. Currencies, languages and country rules are data.
+5. International by design. Any currency, any timezone, and no rules tied to one country.
 
 ## Accessibility & Inclusion
 
