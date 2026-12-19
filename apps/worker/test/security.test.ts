@@ -4,14 +4,20 @@ import { expect, it } from "vite-plus/test";
 import { safeNext } from "../src/auth/session.ts";
 import { checkCode, findAccess } from "../src/core/access.ts";
 import { createDebt, updateDebt } from "../src/core/debts.ts";
-import { cleanUp, mayRegister, network, REGISTRATIONS_PER_DAY } from "../src/core/limits.ts";
+import {
+	ACCESS_PER_USER,
+	cleanUp,
+	mayRegister,
+	network,
+	REGISTRATIONS_PER_DAY,
+} from "../src/core/limits.ts";
 import { countSubscriptions, MAX_DEVICES, saveSubscription } from "../src/core/push.ts";
 import { groupDue } from "../src/core/reminders.ts";
 import { deleteDebt } from "../src/core/retention.ts";
 import { acknowledge, reportAbuse } from "../src/core/thread.ts";
 import { base64url } from "../src/crypto.ts";
 import { addPasskey, createUser, listPasskeys, regenerateRecoveryCodes } from "../src/db/users.ts";
-import { BASE, Browser } from "./helpers.ts";
+import { authorize, BASE, Browser, callTool, connectSession, exchange } from "./helpers.ts";
 
 const form = (body: Record<string, string>) => ({
 	method: "POST",
@@ -191,6 +197,58 @@ it("limits how many assistants can register in a day", async () => {
 	expect(network("2001:db8::1")).toBe("2001:db8:0:0");
 	expect(network("2001:db8:0:0:5::9")).toBe("2001:db8:0:0");
 	expect(network("10.0.0.1")).toBe("10.0.0.1");
+});
+
+it("limits how often a user's assistants can renew access in a day", async () => {
+	const { browser, clientId, userId } = await connectSession("Maja", ["read", "write"]);
+	// Approved before, so this skips the consent page.
+	const { response, verifier } = await authorize(browser, clientId, "read write");
+	expect(response.status).toBe(302);
+	const tokens = (await exchange(clientId, response.headers.get("Location")!, verifier)) as {
+		refresh_token?: string;
+	};
+	const renew = (refreshToken: string) =>
+		exports.default.fetch(
+			new Request(`${BASE}/oauth/token`, {
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: new URLSearchParams({
+					grant_type: "refresh_token",
+					refresh_token: refreshToken,
+					client_id: clientId,
+				}),
+			}),
+		);
+	const set = (n: number) =>
+		env.DB.prepare("UPDATE daily_counts SET n = ? WHERE name = ?")
+			.bind(n, `access:${userId}`)
+			.run();
+
+	const first = await renew(tokens.refresh_token!);
+	expect(first.status).toBe(200);
+	const { access_token: token, refresh_token: next } = (await first.json()) as {
+		access_token: string;
+		refresh_token: string;
+	};
+	await set(ACCESS_PER_USER);
+	const refused = await renew(next);
+	expect(refused.status).toBe(429);
+	expect(refused.headers.get("Retry-After")).toBe("3600");
+	// Connecting stops too. What's connected keeps working, and can renew again tomorrow.
+	expect((await authorize(browser, clientId, "read write")).response.status).toBe(429);
+	await callTool(token, "get_account");
+	await set(0);
+	expect((await renew(next)).status).toBe(200);
+
+	// The consent page stops at the limit as well.
+	const tom = await connectSession("Tom", ["read"]);
+	const consent = await authorize(tom.browser, tom.clientId, "read write");
+	const handle = /name="handle" value="([^"]+)"/.exec(await consent.response.text())![1]!;
+	await env.DB.prepare("UPDATE daily_counts SET n = ? WHERE name = ?")
+		.bind(ACCESS_PER_USER, `access:${tom.userId}`)
+		.run();
+	const body = new URLSearchParams({ handle, decision: "approve", scope: "read" });
+	expect((await tom.browser.fetch("/authorize", { method: "POST", body })).status).toBe(429);
 });
 
 it("sends notifications only to browsers' push services, on a few devices", async () => {

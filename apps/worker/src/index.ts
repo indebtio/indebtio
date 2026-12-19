@@ -1,11 +1,12 @@
 import OAuthProvider, {
 	insufficientScope,
+	OAuthError,
 	type OAuthResourceContext,
 } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
 import { logSecurity } from "./auth/log.ts";
-import { mayRegister } from "./core/limits.ts";
+import { mayGetAccess, mayRegister } from "./core/limits.ts";
 import { runCron } from "./cron.ts";
 import { createServer, type AuthProps } from "./mcp/server.ts";
 import { app } from "./web/app.tsx";
@@ -40,6 +41,17 @@ const provider = new OAuthProvider<Env>({
 	clientIdMetadataDocumentEnabled: true,
 	scopesSupported: ["read", "write", "offline_access"],
 	requiredScopes: ["read"],
+	// Runs once the code or refresh token is verified, before anything is stored.
+	async tokenExchangeCallback({ userId }) {
+		if (await mayGetAccess(env.DB, userId)) return;
+		logSecurity("access_limited", { userId });
+		// Not "invalid_grant", which would disconnect the assistant.
+		throw new OAuthError("temporarily_unavailable", {
+			description: "Too many renewals today. Try again later.",
+			statusCode: 429,
+			headers: { "Retry-After": "3600" },
+		});
+	},
 	resourceMetadata: { resource: new URL("/mcp", publicUrl).toString() },
 });
 
