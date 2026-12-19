@@ -17,7 +17,7 @@
 	},
 	"dependencies": {
 		"@cloudflare/workers-oauth-provider": "^1.4.2",
-		"@modelcontextprotocol/server": "2.5.0",
+		"@modelcontextprotocol/server": "2.4.0",
 		"@simplewebauthn/server": "^14.2.1",
 		"agents": "^0.37.0",
 		"hono": "^5.0.3",
@@ -28,7 +28,7 @@
 		"@cloudflare/vitest-plugin": "^1.12.0",
 		"cf": "^1.1.0",
 		"typescript": "^7.0.2",
-		"vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
 		"vite-plus": "1.11.0",
 		"vitest": "5.1.2"
 	},
