@@ -9,6 +9,8 @@ To use it, add the remote MCP server https://indebt.io/mcp to an assistant and s
 ## Pages
 
 - [Home](https://indebtio.com/): what it does, how to add it to each assistant, and common questions
+- [User guide](https://indebtio.com/guide/): what to say, sharing, reminders, fixing mistakes and troubleshooting
+- [Support](https://indebtio.com/support/): how to get help, report abuse, and what to do with a debt link
 - [Developer docs](https://indebtio.com/docs/): REST API, webhooks, TypeScript client and command line
 - [API reference](https://indebtio.com/docs/api/): every endpoint
 - [OpenAPI description](https://indebt.io/api/v1/openapi.json)

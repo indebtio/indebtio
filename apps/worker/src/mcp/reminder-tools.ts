@@ -17,7 +17,17 @@ import {
 	updateReminder,
 	type ReminderRow,
 } from "../core/reminders.ts";
-import { currentUser, LANGUAGE, links, requireWrite, result, type ToolContext } from "./context.ts";
+import {
+	ADDS,
+	CHANGES,
+	READS,
+	currentUser,
+	LANGUAGE,
+	links,
+	requireWrite,
+	result,
+	type ToolContext,
+} from "./context.ts";
 import { afterSchedule } from "./next-steps.ts";
 
 const debtRef = {
@@ -107,7 +117,7 @@ export function registerReminderTools(server: McpServer): void {
 					.optional()
 					.describe("Stop after this many reminders. Leave out to continue until paid."),
 			}),
-			annotations: { readOnlyHint: false },
+			annotations: ADDS,
 		},
 		async ({ debtId, person, ...input }, context: ToolContext) => {
 			requireWrite(context);
@@ -132,7 +142,7 @@ export function registerReminderTools(server: McpServer): void {
 			description:
 				"Active and paused reminders with their next date, and reminders that are due and waiting for the user to send (with the message, link filled in).",
 			inputSchema: z.object({}),
-			annotations: { readOnlyHint: true },
+			annotations: READS,
 		},
 		async () => {
 			const user = await currentUser();
@@ -170,7 +180,7 @@ export function registerReminderTools(server: McpServer): void {
 				stopAfter: z.number().int().min(1).max(100).nullable().optional(),
 				cancel: z.boolean().optional().describe("Cancel the reminder"),
 			}),
-			annotations: { readOnlyHint: false },
+			annotations: CHANGES,
 		},
 		async ({ reminderId, debtId, person, ...input }, context: ToolContext) => {
 			requireWrite(context);
@@ -191,7 +201,7 @@ export function registerReminderTools(server: McpServer): void {
 				nudgeId: z.string().min(1).optional(),
 				...debtRef,
 			}),
-			annotations: { readOnlyHint: false, idempotentHint: true },
+			annotations: { ...ADDS, idempotentHint: true },
 		},
 		async ({ nudgeId, ...ref }, context: ToolContext) => {
 			requireWrite(context);

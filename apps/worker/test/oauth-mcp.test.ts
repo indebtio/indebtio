@@ -27,6 +27,30 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 		expect(described(name)).toContain("language the user speaks with you");
 	}
 	expect(described("get_briefing")).toContain("translate them for the user");
+	// Both app directories refuse tools without a title and these hints.
+	const hints = (readOnlyHint: boolean, destructiveHint: boolean) =>
+		tools.result.tools
+			.filter(
+				(t: { title?: string; annotations: Record<string, boolean> }) =>
+					t.title &&
+					t.annotations.openWorldHint === false &&
+					t.annotations.readOnlyHint === readOnlyHint &&
+					t.annotations.destructiveHint === destructiveHint,
+			)
+			.map((t: { name: string }) => t.name)
+			.sort();
+	const reads = [
+		"export_data",
+		"get_account",
+		"get_briefing",
+		"get_debt",
+		"list_debts",
+		"list_reminders",
+	];
+	const adds = ["create_debt", "mark_reminder_sent", "record_payment", "schedule_reminder"];
+	expect(hints(true, false)).toEqual(reads);
+	expect(hints(false, false)).toEqual(adds);
+	expect(hints(false, true)).toHaveLength(tools.result.tools.length - reads.length - adds.length);
 	expect(tools.result.tools.map((t: { name: string }) => t.name).sort()).toEqual([
 		"close_debt",
 		"create_debt",

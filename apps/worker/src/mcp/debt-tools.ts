@@ -30,6 +30,9 @@ import {
 import { followNewPlan } from "../core/reminders.ts";
 import { replyToDebtor } from "../core/thread.ts";
 import {
+	ADDS,
+	CHANGES,
+	READS,
 	currentUser,
 	isApiCall,
 	LANGUAGE,
@@ -114,7 +117,7 @@ export function registerDebtTools(server: McpServer): void {
 				requestId,
 				confirmDuplicate,
 			}),
-			annotations: { readOnlyHint: false },
+			annotations: ADDS,
 		},
 		async (input, context: ToolContext) => {
 			requireWrite(context);
@@ -149,7 +152,7 @@ export function registerDebtTools(server: McpServer): void {
 				counterpartyName: z.string().max(60).optional().describe("Matches part of the name"),
 				currency: currency.optional(),
 			}),
-			annotations: { readOnlyHint: true },
+			annotations: READS,
 		},
 		async (input) => {
 			const user = await currentUser();
@@ -174,7 +177,7 @@ export function registerDebtTools(server: McpServer): void {
 			title: "Get a debt",
 			description: `One debt with its payments, payment plan (and each installment's status), the message thread with the other person, the full timeline, and nextSteps for anything waiting on the user. Finds closed debts too. ${LANGUAGE.relaying}`,
 			inputSchema: z.object(debtRef),
-			annotations: { readOnlyHint: true },
+			annotations: READS,
 		},
 		async (ref) => {
 			const user = await currentUser();
@@ -212,7 +215,7 @@ export function registerDebtTools(server: McpServer): void {
 					.optional(),
 				requestId,
 			}),
-			annotations: { readOnlyHint: false },
+			annotations: CHANGES,
 		},
 		async ({ debtId, person, direction, rename, ...input }, context: ToolContext) => {
 			requireWrite(context);
@@ -237,7 +240,7 @@ export function registerDebtTools(server: McpServer): void {
 				outcome: z.enum(["settled", "forgiven", "written_off"]),
 				reason: z.string().max(280).optional(),
 			}),
-			annotations: { readOnlyHint: false, destructiveHint: true },
+			annotations: CHANGES,
 		},
 		async ({ outcome, reason, ...ref }, context: ToolContext) => {
 			requireWrite(context);
@@ -257,7 +260,7 @@ export function registerDebtTools(server: McpServer): void {
 			title: "New link and code",
 			description: `Makes a new link and access code for a debt page, for when the old ones were lost or reached the wrong person. The old link stops working at once. ${SHARE_NOTE}`,
 			inputSchema: z.object(debtRef),
-			annotations: { readOnlyHint: false },
+			annotations: CHANGES,
 		},
 		async (ref, context: ToolContext) => {
 			requireWrite(context);
@@ -294,7 +297,7 @@ export function registerDebtTools(server: McpServer): void {
 				requestId,
 				confirmDuplicate,
 			}),
-			annotations: { readOnlyHint: false },
+			annotations: ADDS,
 		},
 		async ({ debtId, person, direction, ...input }, context: ToolContext) => {
 			requireWrite(context);
@@ -323,7 +326,7 @@ export function registerDebtTools(server: McpServer): void {
 				decision: z.enum(["confirm", "reject"]),
 				reason: z.string().max(280).optional(),
 			}),
-			annotations: { readOnlyHint: false },
+			annotations: CHANGES,
 		},
 		async ({ paymentId, decision, reason, ...ref }, context: ToolContext) => {
 			requireWrite(context);
@@ -363,7 +366,7 @@ export function registerDebtTools(server: McpServer): void {
 				...debtRef,
 				reason: z.string().min(1).max(280).describe("Why, in neutral words, e.g. Entered twice"),
 			}),
-			annotations: { readOnlyHint: false, destructiveHint: true },
+			annotations: CHANGES,
 		},
 		async ({ paymentId, reason, ...ref }, context: ToolContext) => {
 			requireWrite(context);
@@ -399,7 +402,7 @@ export function registerDebtTools(server: McpServer): void {
 			title: "What's new",
 			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, totals per currency and an estimate in the home currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. Summarize it for the user in their language, most urgent first. ${LANGUAGE.relaying}`,
 			inputSchema: z.object({}),
-			annotations: { readOnlyHint: true },
+			annotations: READS,
 		},
 		async () => {
 			const user = await currentUser();
@@ -424,7 +427,7 @@ export function registerDebtTools(server: McpServer): void {
 				resolveDispute: z.boolean().optional(),
 				confirmDuplicate,
 			}),
-			annotations: { readOnlyHint: false },
+			annotations: CHANGES,
 		},
 		async ({ debtId, person, direction, ...input }, context: ToolContext) => {
 			requireWrite(context);

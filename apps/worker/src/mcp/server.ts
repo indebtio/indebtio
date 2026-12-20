@@ -8,7 +8,15 @@ import { setRetention } from "../core/retention.ts";
 import { registerDataTools } from "./data-tools.ts";
 import { registerDebtTools } from "./debt-tools.ts";
 import { registerReminderTools } from "./reminder-tools.ts";
-import { LANGUAGE, requireWrite, result, userId, type ToolContext } from "./context.ts";
+import {
+	CHANGES,
+	READS,
+	LANGUAGE,
+	requireWrite,
+	result,
+	userId,
+	type ToolContext,
+} from "./context.ts";
 
 export type { AuthProps } from "./context.ts";
 
@@ -71,7 +79,7 @@ export function registerTools(server: McpServer): void {
 			description:
 				"Returns the signed-in user's Indebtio account: name, home currency, timezone, how long closed debts are kept, and on how many devices push notifications are on. onboardingComplete is false until currency and timezone are set.",
 			inputSchema: z.object({}),
-			annotations: { readOnlyHint: true },
+			annotations: READS,
 		},
 		async () => {
 			const user = await getUser(env.DB, userId());
@@ -111,7 +119,7 @@ export function registerTools(server: McpServer): void {
 					.optional()
 					.describe("Months to keep closed debts before automatic deletion"),
 			}),
-			annotations: { readOnlyHint: false, idempotentHint: true },
+			annotations: { ...CHANGES, idempotentHint: true },
 		},
 		async (input, context: ToolContext) => {
 			requireWrite(context);
