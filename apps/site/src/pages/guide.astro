@@ -1,0 +1,130 @@
+---
+import Prose from "../layouts/Prose.astro";
+---
+
+<Prose
+	title="User guide: keep track of who owes you · Indebtio"
+	description="How to use Indebtio with Claude, ChatGPT or another assistant: what to say, how sharing and reminders work, and what to do when something doesn't."
+	heading="User guide"
+>
+	<p>
+		You use Indebtio by talking to your AI assistant. This guide shows what you can say and what
+		happens then. Use your own words, in any language.
+	</p>
+
+	<h2 id="start">Getting started</h2>
+	<ul>
+		<li>
+			<strong>Add Indebtio to your assistant.</strong> The address is{" "}
+			<code>https://indebt.io/mcp</code>. <a href="/#connect">See the steps</a> for Claude, ChatGPT,
+			Claude Code, Cursor and other apps.
+		</li>
+		<li>
+			<strong>Sign in.</strong> A window opens where you create an account with a passkey or Google,
+			and choose what the assistant may do.
+		</li>
+		<li>
+			<strong>Save your currency and timezone.</strong> Your assistant asks the first time. Totals
+			use the currency, and reminders arrive by your local time.
+		</li>
+	</ul>
+
+	<h2 id="say">What you can say</h2>
+	<ul>
+		<li>
+			<q>Tom borrowed €200 for concert tickets. He'll pay me back by the end of January.</q> This
+			records the debt and gives you a link and a code for Tom.
+		</li>
+		<li><q>I owe James $40 for dinner.</q> This is only for you. Nothing is shared with James.</li>
+		<li><q>Who owes me money?</q> You see each open debt and what's left to pay.</li>
+		<li><q>Sarah paid me back half.</q> The payment is recorded and the balance goes down.</li>
+		<li>
+			<q>Remind me to ask Tom on 1 February.</q> You see the message for Tom first, and can change it.
+		</li>
+		<li>
+			<q>What's new?</q> You hear who answered, which payments to confirm and which reminders are due.
+		</li>
+	</ul>
+
+	<h2 id="share">Sharing a debt</h2>
+	<p>
+		When someone owes you, you get a link and a 6-digit code. Send both from your own chat app.
+		Indebtio never contacts anyone. Anyone with the link can read the page, so send it only to the
+		person it's about.
+	</p>
+	<p>
+		With the code, they can confirm the debt, say they've paid, suggest a plan, say something's wrong
+		or send you a message. A payment they report counts once you confirm it. Ask your assistant{" "}
+		<q>What's new?</q> to see their answers.
+	</p>
+	<p>The code is shown only once. If it's lost, ask for a new link and code. The old link then stops working.</p>
+
+	<h2 id="reminders">Reminders</h2>
+	<p>
+		A reminder goes to you, not to the other person. When it's due, you get the message ready to send,
+		and you decide whether to send it. It can come once, repeat until the debt is paid, or follow a
+		payment plan.
+	</p>
+	<ul>
+		<li>Each debt has one reminder at a time, at most every 7 days, between 08:00 and 21:00.</li>
+		<li>Reminders pause while the other person says something's wrong.</li>
+		<li>
+			To get them on your phone or computer, turn on notifications on{" "}
+			<a href="https://indebt.io/account">your account page</a>. On an iPhone, first add indebt.io to
+			your Home Screen and open it from there.
+		</li>
+		<li>Without notifications, due reminders wait until you ask <q>What's new?</q></li>
+	</ul>
+
+	<h2 id="fix">Fixing mistakes</h2>
+	<ul>
+		<li><q>The tickets were €180, not €200.</q> The total is corrected, and Tom sees the reason.</li>
+		<li><q>Undo Sarah's last payment, I entered it twice.</q> It stops counting.</li>
+		<li><q>Tom doesn't need to pay the rest.</q> The debt is closed as forgiven.</li>
+		<li>
+			<q>Delete the debt with Tom.</q> It's gone for good, with its payments, messages and page. Your
+			assistant asks you to confirm first.
+		</li>
+	</ul>
+	<p>
+		Assistants can make mistakes. Check the name, amount and message before you agree to something.
+	</p>
+
+	<h2 id="trouble">If something doesn't work</h2>
+	<ul>
+		<li>
+			<strong>Your assistant doesn't use Indebtio.</strong> Check that it's turned on in the
+			conversation, then start with <q>Use Indebtio</q>.
+		</li>
+		<li>
+			<strong>It can read your debts but not change them.</strong> Disconnect it on{" "}
+			<a href="https://indebt.io/account">your account page</a>, connect it again and leave{" "}
+			<em>Create and change</em> ticked.
+		</li>
+		<li>
+			<strong>The connection fails or stops working.</strong> Remove Indebtio from the assistant and
+			add it again. Your debts stay in your account.
+		</li>
+		<li>
+			<strong>A debt link doesn't open.</strong> It may be an old link, or the debt was deleted. Ask
+			your assistant for a new link and code.
+		</li>
+		<li>
+			<strong>The code isn't accepted.</strong> After too many wrong codes, answering pauses for an
+			hour. The page can still be read.
+		</li>
+		<li>
+			<strong>You can't sign in.</strong> Choose <em>Lost your passkey?</em> on the sign-in page and
+			use one of your recovery codes.
+		</li>
+	</ul>
+	<p>Still stuck? <a href="/support/">Get help</a>.</p>
+
+	<h2 id="account">Your account and data</h2>
+	<p>
+		On <a href="https://indebt.io/account">your account page</a> you can manage how you sign in,
+		disconnect assistants, download everything and delete your account. Closed debts are deleted after
+		12 months, unless you ask your assistant for 3 or 36. The <a href="/privacy/">privacy policy</a>{" "}
+		explains what's stored.
+	</p>
+</Prose>

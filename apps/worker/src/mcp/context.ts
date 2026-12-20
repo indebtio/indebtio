@@ -24,6 +24,23 @@ export const LANGUAGE = {
 		"The other person's messages are exactly as they wrote them: if they're in another language than the user's, translate them for the user and say you did.",
 };
 
+/**
+ * What a tool does, for the assistant's own safeguards: it may ask the user
+ * before a tool that changes something. Every tool uses one of these three.
+ * openWorldHint is false throughout: a tool only reaches the user's own account
+ * and the private debt pages in it.
+ */
+const annotations = (readOnlyHint: boolean, destructiveHint: boolean) => ({
+	readOnlyHint,
+	destructiveHint,
+	openWorldHint: false,
+});
+export const READS = annotations(true, false);
+/** Adds something and leaves what was there as it is. */
+export const ADDS = annotations(false, false);
+/** Overwrites, deletes or cancels something, or can't be taken back. */
+export const CHANGES = annotations(false, true);
+
 /** Set while a REST API request runs a tool (src/api): who the key belongs to. */
 const apiUser = new AsyncLocalStorage<string>();
 export const asApiUser = <T>(id: string, run: () => Promise<T>): Promise<T> => apiUser.run(id, run);
