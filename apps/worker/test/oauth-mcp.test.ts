@@ -17,16 +17,16 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 		},
 	});
 	expect(init.result.serverInfo.name).toBe("Indebtio");
-	// Pages are English; the assistant speaks and drafts in the user's language.
-	expect(init.result.instructions).toContain("talk to the user in the language they use with you");
+	// Pages are English; what people write can be in any language.
+	expect(init.result.instructions).toContain("in any language");
 
 	const tools = await mcp(token, { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
 	const described = (name: string) =>
 		tools.result.tools.find((t: { name: string }) => t.name === name).description as string;
-	for (const name of ["create_debt", "reply_to_debtor", "respond_to_payment"]) {
-		expect(described(name)).toContain("language the user speaks with you");
+	for (const name of ["undo_payment", "reply_to_debtor", "respond_to_payment"]) {
+		expect(described(name)).toContain("in the user's language");
 	}
-	expect(described("get_briefing")).toContain("translate them for the user");
+	expect(described("get_briefing")).toContain("in whatever language they used");
 	// Both app directories refuse tools without a title and these hints.
 	const hints = (readOnlyHint: boolean, destructiveHint: boolean) =>
 		tools.result.tools
