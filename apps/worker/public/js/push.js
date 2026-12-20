@@ -62,7 +62,7 @@ if (section) {
 				const permission = await Notification.requestPermission();
 				if (permission !== "granted") {
 					say(
-						"Notifications are blocked for indebt.io. You can allow them in your browser's site settings.",
+						`Notifications are blocked for ${location.host}. You can allow them in your browser's site settings.`,
 					);
 					return;
 				}

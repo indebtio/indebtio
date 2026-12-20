@@ -3,6 +3,7 @@
  * important first. Short instructions in results are followed more reliably
  * than long tool descriptions, and they can use the actual state of the debt.
  */
+import { HOST } from "../site.ts";
 import type { getBriefing } from "../core/briefing.ts";
 import { balanceMinor, OPEN_STATUSES, type DebtWithBalance } from "../core/debts.ts";
 import type { debtDetail } from "../core/detail.ts";
@@ -245,7 +246,7 @@ export function afterSchedule(
 	steps.push(
 		devices
 			? `The user gets a push notification on ${devices === 1 ? "their device" : `${devices} devices`}; it opens a page with the message ready to copy or share.`
-			: 'The user hasn\'t turned on notifications. Suggest they open indebt.io/account on their phone and tap "Turn on notifications" (on iPhone, first add indebt.io to the Home Screen from the Share menu). Without notifications, due reminders show up in get_briefing.',
+			: `The user hasn't turned on notifications. Suggest they open ${HOST}/account on their phone and tap "Turn on notifications" (on iPhone, first add ${HOST} to the Home Screen from the Share menu). Without notifications, due reminders show up in get_briefing.`,
 	);
 	return steps;
 }

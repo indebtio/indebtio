@@ -289,6 +289,6 @@ export async function countSubscriptions(db: D1Database, userId: string): Promis
 }
 
 /** Push settings from the Worker's environment. */
-export function pushConfig(env: Pick<Env, "VAPID_PRIVATE_JWK">): PushConfig {
-	return { privateJwk: env.VAPID_PRIVATE_JWK, subject: "mailto:conduct@indebt.io" };
+export function pushConfig(env: Pick<Env, "VAPID_PRIVATE_JWK" | "SUPPORT_EMAIL">): PushConfig {
+	return { privateJwk: env.VAPID_PRIVATE_JWK, subject: `mailto:${env.SUPPORT_EMAIL}` };
 }
