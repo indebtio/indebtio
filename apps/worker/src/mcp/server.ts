@@ -1,3 +1,4 @@
+import { HOST } from "../site.ts";
 import { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
@@ -25,7 +26,7 @@ Repeats. When you record a debt or a payment, pass a requestId you make up (any 
 
 Reminders. Indebtio never contacts the other person. schedule_reminder stores a message the user approved; when it comes due, the user gets a push notification and the message waits in get_briefing, ready to send from their own chat app. Mark it sent with mark_reminder_sent once they have.
 
-Deleting. delete_debt removes one debt for good. The whole account is deleted by the user on indebt.io/account, where they can also download everything; you can't do it for them.
+Deleting. delete_debt removes one debt for good. The whole account is deleted by the user on ${HOST}/account, where they can also download everything; you can't do it for them.
 
 Next steps. Many results include nextSteps: what to do or offer next, most important first. Follow them unless the user wants something else.
 

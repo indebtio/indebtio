@@ -1,6 +1,13 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
-import { createDebt, closeDebt, getDebt, listEvents, updateDebt } from "../src/core/debts.ts";
+import {
+	createDebt,
+	closeDebt,
+	getDebt,
+	listDebts,
+	listEvents,
+	updateDebt,
+} from "../src/core/debts.ts";
 import {
 	listPayments,
 	recordPayment,
@@ -166,4 +173,32 @@ it("gives every copy of one call the same payment", async () => {
 	const results = await Promise.all([t.pay("100", "same"), t.pay("100", "same")]);
 	expect(new Set(results.map((r) => r.payment.id)).size).toBe(1);
 	expect((await t.now()).paid_minor).toBe(10000);
+});
+
+it("records identical debts that arrive at once only once, unless told otherwise", async () => {
+	const { user } = await setUp();
+	const create = (counterpartyName: string, more = {}) =>
+		createDebt(
+			env.DB,
+			user,
+			{ direction: "owed_to_me", counterpartyName, amount: "50", ...more },
+			links,
+		);
+	const count = async (name: string) =>
+		(await listDebts(env.DB, user.id, { counterpartyName: name })).length;
+
+	const failed = await failures([create("Mette"), create("mette"), create("Mette")]);
+	expect(failed).toHaveLength(2);
+	for (const message of failed) expect(message).toContain("looks like a repeat");
+	expect(await count("Mette")).toBe(1);
+
+	// A split bill: the same amount from several people isn't a repeat.
+	expect(await failures([create("Tom"), create("Sarah"), create("Emma")])).toEqual([]);
+
+	// Different requestIds don't make it a different debt, but the user's word does.
+	const ids = [create("James", { requestId: "a" }), create("James", { requestId: "b" })];
+	expect(await failures(ids)).toHaveLength(1);
+	const again = { confirmDuplicate: true };
+	expect(await failures([create("James", again), create("James", again)])).toEqual([]);
+	expect(await count("James")).toBe(3);
 });

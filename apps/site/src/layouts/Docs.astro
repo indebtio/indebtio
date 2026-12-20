@@ -1,0 +1,106 @@
+---
+import Base from "./Base.astro";
+import "../styles/docs.css";
+
+interface Link {
+	id: string;
+	label: string;
+	/** For an endpoint: its method, shown before the path. */
+	method?: string;
+}
+interface Props {
+	title: string;
+	description: string;
+	heading: string;
+	lede: string;
+	/** What the page contains, for the menu. Groups without a title are plain sections. */
+	contents: { title?: string; id?: string; links: Link[] }[];
+}
+
+const { title, description, heading, lede, contents } = Astro.props;
+const here = Astro.url.pathname.replace(/\/$/, "");
+const pages = [
+	{ href: "/docs", label: "Guide" },
+	{ href: "/docs/api", label: "API reference" },
+];
+---
+
+<Base title={title} description={description}>
+	<div class="page-head on-brand">
+		<div class="wrap page-title">
+			<h1>{heading}</h1>
+			<p>{lede}</p>
+		</div>
+	</div>
+	<div class="docs wrap">
+		<div class="docs-menu">
+			<nav aria-label="Docs">
+				<ul class="docs-pages">
+					{pages.map(({ href, label }) => (
+						<li><a href={href} aria-current={href === here ? "page" : undefined}>{label}</a></li>
+					))}
+				</ul>
+			</nav>
+			<nav aria-label="On this page">
+				<details open data-contents>
+					<summary>On this page</summary>
+					{contents.map((group) => (
+						<div class="docs-group">
+							{group.title && <a class="docs-group-title" href={`#${group.id}`}>{group.title}</a>}
+							<ul>
+								{group.links.map((link) => (
+									<li>
+										<a href={`#${link.id}`} class:list={{ endpoint: link.method }}>
+											{link.method && <span class="method">{link.method}</span>}
+											<span>{link.label}</span>
+										</a>
+									</li>
+								))}
+							</ul>
+						</div>
+					))}
+				</details>
+			</nav>
+			<script is:inline>
+				// Beside the text on wide screens, folded above it on narrow ones. Open without JavaScript.
+				if (matchMedia("(max-width: 899px)").matches) {
+					document.querySelector("[data-contents]").open = false;
+				}
+			</script>
+		</div>
+		<article class="docs-body">
+			<slot />
+		</article>
+	</div>
+</Base>
+
+<script>
+	const contents = document.querySelector<HTMLDetailsElement>("[data-contents]")!;
+	const narrow = matchMedia("(max-width: 899px)");
+	narrow.addEventListener("change", () => (contents.open = !narrow.matches));
+	contents.addEventListener("click", (event) => {
+		if (narrow.matches && (event.target as Element).closest("a")) contents.open = false;
+	});
+
+	// Marks the section being read: the last heading above the upper third of the window.
+	const links = [...contents.querySelectorAll<HTMLAnchorElement>("li a")];
+	const headings = links.map((link) => document.getElementById(link.hash.slice(1))!);
+	const menu = document.querySelector<HTMLElement>(".docs-menu")!;
+	let current: HTMLAnchorElement | undefined;
+	const update = () => {
+		const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+		const passed = headings.filter((h) => h.getBoundingClientRect().top < innerHeight / 3).length;
+		const next = links[atEnd ? links.length - 1 : passed - 1];
+		if (next === current) return;
+		current?.removeAttribute("aria-current");
+		next?.setAttribute("aria-current", "true");
+		current = next;
+		// Keeps it in view in a menu that is taller than the window.
+		if (!next || narrow.matches) return;
+		const box = menu.getBoundingClientRect();
+		const { top, bottom } = next.getBoundingClientRect();
+		if (top < box.top || bottom > box.bottom) menu.scrollTop += top - box.top - box.height / 3;
+	};
+	addEventListener("scroll", update, { passive: true });
+	update();
+</script>

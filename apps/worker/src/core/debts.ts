@@ -138,6 +138,10 @@ export function requestIdReused(what: string): DomainError {
 /** How far back a near-identical record counts as a likely repeat. */
 export const REPEAT_WINDOW = "-10 minutes";
 
+/** A debt that a new one may be repeating. Takes the user, direction, amount, currency and REPEAT_WINDOW. */
+const LIKELY_REPEAT = `d.user_id = ? AND d.direction = ? AND d.amount_minor = ? AND d.currency = ?
+	AND d.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)`;
+
 export async function createDebt(db: D1Database, user: User, input: CreateDebtInput, links: Links) {
 	const currency = (input.currency ?? user.home_currency ?? "").toUpperCase();
 	if (!currency) {
@@ -188,13 +192,11 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 	if (earlier) return earlier;
 	// Debts the user owes have no page, so nobody else is affected by them.
 	if (input.direction === "owed_to_me") await requireNotBlocked(db, user);
+	const likelyRepeat = [user.id, input.direction, amountMinor, currency, REPEAT_WINDOW];
 	if (!input.confirmDuplicate) {
 		const { results: recent } = await db
-			.prepare(
-				`${WITH_BALANCE} WHERE d.user_id = ? AND d.direction = ? AND d.amount_minor = ? AND d.currency = ?
-				   AND d.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)`,
-			)
-			.bind(user.id, input.direction, amountMinor, currency, REPEAT_WINDOW)
+			.prepare(`${WITH_BALANCE} WHERE ${LIKELY_REPEAT}`)
+			.bind(...likelyRepeat)
 			.all<DebtWithBalance>();
 		const same = recent.find((d) => normalizeName(d.counterparty_name) === normalizeName(name));
 		if (same) {
@@ -209,7 +211,14 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 			.prepare(
 				`INSERT INTO debts (id, user_id, direction, counterparty_name, amount_minor, currency,
 				   lent_on, due_on, note, request_id)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				 VALUES (?, ?, ?, ?, ?, ${
+						input.confirmDuplicate
+							? "?"
+							: // Another request may have recorded the same debt since the check above. The
+								// missing currency makes the database refuse it; commit.ts has the message.
+								`CASE WHEN EXISTS (SELECT 1 FROM debts d WHERE ${LIKELY_REPEAT}
+									AND d.counterparty_name = ? COLLATE NOCASE) THEN NULL ELSE ? END`
+					}, ?, ?, ?, ?)`,
 			)
 			.bind(
 				id,
@@ -217,6 +226,7 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 				input.direction,
 				name,
 				amountMinor,
+				...(input.confirmDuplicate ? [] : [...likelyRepeat, name]),
 				currency,
 				lentOn,
 				dueOn,

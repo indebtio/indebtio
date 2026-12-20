@@ -1,5 +1,6 @@
 ---
-import Prose from "../../layouts/Prose.astro";
+import Code from "../../components/Code.astro";
+import Docs from "../../layouts/Docs.astro";
 
 const first = `curl https://indebt.io/api/v1/debts \\
   -H "Authorization: Bearer $INDEBTIO_API_KEY"`;
@@ -35,33 +36,53 @@ npx @indebtio/sdk --help`;
 const verify = `import { createHmac, timingSafeEqual } from "node:crypto";
 
 function isFromIndebtio(secret, header, rawBody) {
-  const [, t, v1] = /^t=(\\d+),v1=([0-9a-f]{64})$/.exec(header ?? "") ?? [];
-  if (!t || Math.abs(Date.now() / 1000 - t) > 300) return false;
-  const mac = createHmac("sha256", secret).update(\`\${t}.\${rawBody}\`).digest();
-  return timingSafeEqual(mac, Buffer.from(v1, "hex"));
+  const match = /^t=(\\d+),v1=([0-9a-f]{64})$/.exec(header ?? "");
+  if (!match) return false;
+  const [, time, signature] = match;
+  if (Math.abs(Date.now() / 1000 - time) > 300) return false;
+  const mac = createHmac("sha256", secret)
+    .update(\`\${time}.\${rawBody}\`)
+    .digest();
+  return timingSafeEqual(mac, Buffer.from(signature, "hex"));
 }`;
+
+const errors = [
+	["400 invalid_request", "Something in the input isn't valid; see <code>issues</code>."],
+	["401 unauthorized", "The key is missing, wrong or deleted."],
+	["403 read_only_key", "The key may only read."],
+	["404 not_found", "It doesn't exist, or isn't yours."],
+	["422 not_possible", "The input is fine, but the rules don't allow it."],
+	["429 rate_limited", "Too many requests."],
+];
+const contents = [
+	{
+		links: [
+			{ id: "start", label: "Your first request" },
+			{ id: "basics", label: "Good to know" },
+			{ id: "errors", label: "Errors" },
+			{ id: "webhooks", label: "Webhooks" },
+			{ id: "sdk", label: "TypeScript and command line" },
+		],
+	},
+];
 ---
 
-<Prose
+<Docs
 	title="Developer docs · Indebtio"
 	description="Use Indebtio from your own scripts with the REST API, webhooks and the TypeScript client."
 	heading="Developer docs"
+	lede="Most people use Indebtio through an assistant and never need this page. It's for using your own account from a script. The API follows the same rules as the assistant, and it's free."
+	contents={contents}
 >
-	<p>
-		Most people use Indebtio through an assistant and never need this page. It's for using your own
-		account from a script. The API follows the same rules as the assistant, and it's free.
-	</p>
-	<p><a href="/docs/api">See every endpoint in the API reference</a></p>
-
 	<h2 id="start">Your first request</h2>
 	<p>
 		Make an API key on <a href="https://indebt.io/account">your account page</a>. Choose whether it
 		may only read, or also make changes. You see the key once. Anyone who has it can use your account,
 		so keep it out of chats and shared code.
 	</p>
-	<pre><code>{first}</code></pre>
+	<Code label="List your debts" code={first} />
 	<p>Record a debt:</p>
-	<pre><code>{create}</code></pre>
+	<Code label="Record a debt" code={create} />
 	<p>
 		The answer has the link and code for the debt page. The code is shown only then. Indebtio never
 		contacts the other person, so sending the link is up to you.
@@ -84,15 +105,15 @@ function isFromIndebtio(secret, header, rawBody) {
 		Every error has a <code>code</code> that stays the same and a <code>message</code> that says what
 		to do.
 	</p>
-	<pre><code>{error}</code></pre>
-	<ul>
-		<li><code>400 invalid_request</code>: something in the input isn't valid; see <code>issues</code>.</li>
-		<li><code>401 unauthorized</code>: the key is missing, wrong or deleted.</li>
-		<li><code>403 read_only_key</code>: the key may only read.</li>
-		<li><code>404 not_found</code>: it doesn't exist, or isn't yours.</li>
-		<li><code>422 not_possible</code>: the input is fine, but the rules don't allow it.</li>
-		<li><code>429 rate_limited</code>: too many requests.</li>
-	</ul>
+	<Code label="An error" code={error} />
+	<dl class="fields">
+		{errors.map(([code, meaning]) => (
+			<div>
+				<dt><code>{code}</code></dt>
+				<dd set:html={meaning} />
+			</div>
+		))}
+	</dl>
 
 	<h2 id="webhooks">Webhooks</h2>
 	<p>
@@ -101,7 +122,7 @@ function isFromIndebtio(secret, header, rawBody) {
 		<code>payment.reported</code>, <code>plan.proposed</code>, <code>debt.acknowledged</code>,{" "}
 		<code>debt.disputed</code>, <code>message.created</code> and <code>reminder.due</code>.
 	</p>
-	<pre><code>{hook}</code></pre>
+	<Code label="A webhook delivery" code={hook} />
 	<p>
 		It only says which debt, never names or amounts. Get the rest with{" "}
 		<a href="/docs/api#getDebt"><code>GET /debts/{"{debtId}"}</code></a>. Answer with any 2xx status
@@ -112,15 +133,15 @@ function isFromIndebtio(secret, header, rawBody) {
 		Check the <code>Indebtio-Signature</code> header with the secret you got when you added the webhook,
 		using the body exactly as it arrived:
 	</p>
-	<pre><code>{verify}</code></pre>
+	<Code label="Check the signature" code={verify} />
 
 	<h2 id="sdk">TypeScript client and command line</h2>
-	<pre><code>npm install @indebtio/sdk</code></pre>
-	<pre><code>{sdk}</code></pre>
+	<Code label="Install the client" code="npm install @indebtio/sdk" />
+	<Code label="Use the client" code={sdk} />
 	<p>The same package has a command line tool. It reads your key from <code>INDEBTIO_API_KEY</code>:</p>
-	<pre><code>{cli}</code></pre>
+	<Code label="Use the command line" code={cli} />
 	<p>
-		For another language, generate a client from the{" "}
+		Every endpoint is in the <a href="/docs/api">API reference</a>. For another language, generate a client from the{" "}
 		<a href="https://indebt.io/api/v1/openapi.json">OpenAPI description</a>.
 	</p>
-</Prose>
+</Docs>

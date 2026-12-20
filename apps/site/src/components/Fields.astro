@@ -1,0 +1,44 @@
+---
+import type { Schema } from "../schema.ts";
+import { nested, typeOf } from "../schema.ts";
+
+interface Props {
+	/** Something the person sends, so say which fields are required. */
+	input?: boolean;
+	fields: { name: string; schema: Schema; required?: boolean; where?: string }[];
+}
+
+const { fields, input = false } = Astro.props;
+---
+
+<dl class="fields">
+	{fields.map(({ name, schema, required, where }) => {
+		const inner = nested(schema);
+		return (
+			<div>
+				<dt>
+					<code>{name}</code>
+					{((input && required) || where) && (
+						<span class="quiet">{[where, input && required && "required"].filter(Boolean).join(", ")}</span>
+					)}
+				</dt>
+				<dd>
+					<code class="type">{typeOf(schema)}</code>
+					{schema.description && <p>{schema.description}</p>}
+				</dd>
+				{inner && (
+					<dd class="inner">
+						<Astro.self
+							input={input}
+							fields={Object.entries(inner.properties!).map(([name, schema]) => ({
+								name,
+								schema,
+								required: inner.required?.includes(name),
+							}))}
+						/>
+					</dd>
+				)}
+			</div>
+		);
+	})}
+</dl>

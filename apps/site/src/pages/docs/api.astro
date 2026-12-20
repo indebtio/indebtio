@@ -1,19 +1,9 @@
 ---
 import spec from "@indebtio/sdk/openapi.json";
-import Prose from "../../layouts/Prose.astro";
+import Fields from "../../components/Fields.astro";
+import Docs from "../../layouts/Docs.astro";
+import { resolve, type Schema } from "../../schema.ts";
 
-type Schema = {
-	$ref?: string;
-	type?: string | string[];
-	const?: unknown;
-	enum?: unknown[];
-	anyOf?: Schema[];
-	oneOf?: Schema[];
-	items?: Schema;
-	properties?: Record<string, Schema>;
-	required?: string[];
-	description?: string;
-};
 type Operation = {
 	operationId: string;
 	summary: string;
@@ -22,138 +12,92 @@ type Operation = {
 	responses: Record<string, { content: { "application/json": { schema: Schema } } }>;
 };
 
-const schemas = spec.components.schemas as unknown as Record<string, Schema>;
-const refName = (schema: Schema) => schema.$ref?.split("/").pop();
-
-function typeOf(schema: Schema): string {
-	if (schema.$ref) return refName(schema)!;
-	if (schema.const !== undefined) return JSON.stringify(schema.const);
-	if (schema.enum) return schema.enum.map((v) => JSON.stringify(v)).join(" | ");
-	const options = schema.anyOf ?? schema.oneOf;
-	if (options) return options.map(typeOf).join(" | ");
-	if (schema.type === "array") return `${typeOf(schema.items ?? {})}[]`;
-	if (schema.properties) {
-		const { properties, required = [] } = schema;
-		return `{ ${Object.entries(properties)
-			.map(([name, s]) => `${name}${required.includes(name) ? "" : "?"}: ${typeOf(s)}`)
-			.join(", ")} }`;
-	}
-	return [schema.type ?? "any"].flat().join(" | ");
-}
+/** What each endpoint is about, from its path. The first match counts. */
+const GROUPS: [title: string, path: RegExp][] = [
+	["Payments", /payments/],
+	["Reminders", /reminders|nudges/],
+	["Webhooks", /^\/webhooks/],
+	["Debts", /^\/debts/],
+	["Account", /./],
+];
+const ORDER = ["Debts", "Payments", "Reminders", "Account", "Webhooks"];
 
 const operations = Object.entries(spec.paths).flatMap(([path, methods]) =>
 	Object.entries(methods as unknown as Record<string, Operation>).map(([method, op]) => {
 		const body = op.requestBody?.content["application/json"].schema;
-		const answer = Object.entries(op.responses).find(([status]) => status.startsWith("2"))!;
-		const schema = answer[1].content["application/json"].schema;
+		const [status, answer] = Object.entries(op.responses).find(([s]) => s.startsWith("2"))!;
+		// "Make a new link and code. The old link stops working": a heading and a note.
+		const [heading, ...notes] = op.summary.split(". ");
 		return {
 			path,
 			method: method.toUpperCase(),
 			id: op.operationId,
-			summary: op.summary,
+			group: GROUPS.find(([, pattern]) => pattern.test(path))![0],
+			heading,
+			note: notes.length ? `${notes.join(". ")}.` : undefined,
 			fields: [
-				...op.parameters.map((p) => ({ ...p, where: p.in })),
-				...Object.entries(body?.properties ?? {}).map(([name, s]) => ({
+				...op.parameters.map((p) => ({ ...p, where: `in ${p.in}` })),
+				...Object.entries(body?.properties ?? {}).map(([name, schema]) => ({
 					name,
-					where: "body",
-					required: body?.required?.includes(name) ?? false,
-					schema: s,
+					required: body?.required?.includes(name),
+					schema,
 				})),
 			],
-			status: answer[0],
-			answer: schemas[refName(schema) ?? ""],
+			status,
+			answer: Object.entries(
+				resolve(answer.content["application/json"].schema).properties ?? {},
+			).map(([name, schema]) => ({ name, schema })),
 		};
 	}),
 );
+const groups = ORDER.map((title) => ({
+	title,
+	id: title.toLowerCase(),
+	operations: operations.filter((op) => op.group === title),
+}));
+const contents = groups.map(({ title, id, operations }) => ({
+	title,
+	id,
+	// {debtId} is {id} here, so a path fits on one line.
+	links: operations.map((op) => ({
+		id: op.id,
+		method: op.method,
+		label: op.path.replace(/\{\w+\}/g, "{id}"),
+	})),
+}));
 ---
 
-<Prose
+<Docs
 	title="API reference · Indebtio"
 	description="Every endpoint of the Indebtio REST API, with its input and answer."
 	heading="API reference"
+	lede="Every endpoint, with what you send and what comes back."
+	contents={contents}
 >
 	<p>
-		All paths start with <code>https://indebt.io/api/v1</code>. New here? Start with the{" "}
-		<a href="/docs">developer docs</a>.
+		All paths start with <code>https://indebt.io/api/v1</code>. Fields go in a JSON body unless it says
+		otherwise. New here? Start with the <a href="/docs">guide</a>.
 	</p>
-	<ul class="index">
-		{operations.map((op) => (
-			<li>
-				<a href={`#${op.id}`}><code>{op.method} {op.path}</code></a>
-			</li>
-		))}
-	</ul>
-	{operations.map((op) => (
-		<section class="operation">
-			<h2 id={op.id}>{op.summary}</h2>
-			<p><code>{op.method} {op.path}</code></p>
-			{op.fields.length > 0 && (
-				<dl>
-					{op.fields.map((field) => (
-						<div>
-							<dt>
-								<code>{field.name}</code>
-								<span class="quiet">{field.where}{field.required ? ", required" : ""}</span>
-							</dt>
-							<dd>
-								<code class="type">{typeOf(field.schema)}</code>
-								{field.schema.description && <p>{field.schema.description}</p>}
-							</dd>
-						</div>
-					))}
-				</dl>
-			)}
-			{op.answer && (
-				<details>
-					<summary>Answer ({op.status})</summary>
-					<dl>
-						{Object.entries(op.answer.properties ?? {}).map(([name, schema]) => (
-							<div>
-								<dt><code>{name}</code></dt>
-								<dd>
-									<code class="type">{typeOf(schema)}</code>
-									{schema.description && <p>{schema.description}</p>}
-								</dd>
-							</div>
-						))}
-					</dl>
-				</details>
-			)}
+	{groups.map((group) => (
+		<section>
+			<h2 id={group.id}>{group.title}</h2>
+			{group.operations.map((op) => (
+				<section class="operation" aria-labelledby={op.id}>
+					<h3 id={op.id}>{op.heading}</h3>
+					{op.note && <p>{op.note}</p>}
+					<p class="route">
+						<span class="method">{op.method}</span>
+						<span>{op.path}</span>
+					</p>
+					{op.fields.length > 0 && <Fields input fields={op.fields} />}
+					{op.answer.length > 0 && (
+						<details>
+							<summary>Answer ({op.status})</summary>
+							<Fields fields={op.answer} />
+						</details>
+					)}
+				</section>
+			))}
 		</section>
 	))}
-</Prose>
-
-<style>
-	.index {
-		list-style: none;
-		padding: 0;
-	}
-	.operation {
-		margin-top: 2.5rem;
-	}
-	dl > div {
-		padding: 0.75rem 0;
-		border-top: 1px solid var(--line, #d9e0dc);
-	}
-	dt {
-		display: flex;
-		gap: 0.75rem;
-		align-items: baseline;
-	}
-	dd {
-		margin: 0.25rem 0 0;
-	}
-	dd p {
-		margin: 0.25rem 0 0;
-	}
-	code {
-		overflow-wrap: anywhere;
-	}
-	.type {
-		font-size: 0.875em;
-	}
-	summary {
-		cursor: pointer;
-		padding: 0.5rem 0;
-	}
-</style>
+</Docs>

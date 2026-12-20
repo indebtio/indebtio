@@ -16,6 +16,7 @@ This adds a `Signed-off-by: Your Name <you@example.com>` line. A check on every 
 
 ```sh
 pnpm setup
+pnpm seed    # optional: a sample account with debts to look at
 pnpm dev
 ```
 

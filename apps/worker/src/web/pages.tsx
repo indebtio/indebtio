@@ -1,9 +1,11 @@
 /** @jsxImportSource hono/jsx */
+import { env } from "cloudflare:workers";
 import type { ApiKey } from "../db/api-keys.ts";
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { PasskeyInfo, User } from "../db/users.ts";
+import { HOST, SITE_URL, SUPPORT_EMAIL } from "../site.ts";
 
 // Hono's JSX escapes every interpolated value, which matters on the consent
 // page: client names and scopes come from whoever registered the client.
@@ -39,13 +41,13 @@ function Nav({ visitor }: { visitor: Visitor }) {
 	return (
 		<nav aria-label="Main">
 			{visitor === "debtor" ? (
-				<a href="https://indebtio.com" class="nav-key">
+				<a href={SITE_URL} class="nav-key">
 					What is Indebtio?
 				</a>
 			) : (
 				<>
-					<a href="https://indebtio.com/#how">How it works</a>
-					<a href="https://indebtio.com/#connect">Add to your assistant</a>
+					<a href={`${SITE_URL}/#how`}>How it works</a>
+					<a href={`${SITE_URL}/#connect`}>Add to your assistant</a>
 					{visitor === "account" ? (
 						<form method="post" action="/auth/logout">
 							<button type="submit" class="secondary">
@@ -122,7 +124,7 @@ export function Layout(props: {
 					</a>
 					<header class="site-header on-brand">
 						<div class="wrap header-row">
-							<Wordmark href={visitor === "flow" ? undefined : "https://indebtio.com"} />
+							<Wordmark href={visitor === "flow" ? undefined : SITE_URL} />
 							<Nav visitor={visitor} />
 						</div>
 					</header>
@@ -157,9 +159,9 @@ export function Layout(props: {
 								Indebtio keeps records. It doesn't collect debts, handle money or give legal advice.
 							</p>
 							<p class="footer-links">
-								<a href="https://indebtio.com/privacy">Privacy</a>
-								<a href="https://indebtio.com/terms">Terms</a>
-								<a href="mailto:support@indebt.io">support@indebt.io</a>
+								<a href={`${SITE_URL}/privacy`}>Privacy</a>
+								<a href={`${SITE_URL}/terms`}>Terms</a>
+								<a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
 							</p>
 						</div>
 					</footer>
@@ -231,8 +233,8 @@ export function HomePage() {
 					</Row>
 					<Row id="other-title" title="In another assistant">
 						<p>
-							<a href="https://indebtio.com/#connect">See the steps</a> for Claude Code, Cursor and
-							other apps.
+							<a href={`${SITE_URL}/#connect`}>See the steps</a> for Claude Code, Cursor and other
+							apps.
 						</p>
 					</Row>
 				</>
@@ -240,7 +242,13 @@ export function HomePage() {
 		>
 			<div class="field">
 				<label for="address">Indebtio's address</label>
-				<input id="address" class="input mono" type="text" value="https://indebt.io/mcp" readonly />
+				<input
+					id="address"
+					class="input mono"
+					type="text"
+					value={new URL("/mcp", env.PUBLIC_URL).toString()}
+					readonly
+				/>
 			</div>
 			<section class="section" aria-labelledby="account-title">
 				<h2 id="account-title">Already use Indebtio?</h2>
@@ -272,8 +280,8 @@ function ClientContext(props: { client: ConnectingClient }) {
 function AcceptTerms() {
 	return (
 		<p class="hint">
-			By creating an account you accept the <a href="https://indebtio.com/terms">terms</a>. The{" "}
-			<a href="https://indebtio.com/privacy">privacy policy</a> explains what's stored.
+			By creating an account you accept the <a href={`${SITE_URL}/terms`}>terms</a>. The{" "}
+			<a href={`${SITE_URL}/privacy`}>privacy policy</a> explains what's stored.
 		</p>
 	);
 }
@@ -584,7 +592,7 @@ export function AccountPage(props: {
 			<Row id="assistants-title" title="Connected assistants">
 				{props.assistants.length === 0 ? (
 					<p>
-						None yet. <a href="https://indebtio.com/#connect">How to add Indebtio to one</a>
+						None yet. <a href={`${SITE_URL}/#connect`}>How to add Indebtio to one</a>
 					</p>
 				) : (
 					props.assistants.map((a) => (
@@ -616,8 +624,8 @@ export function AccountPage(props: {
 					</dl>
 					<p class="notice" role="status" data-push-status hidden />
 					<p class="notice" data-push-ios hidden>
-						On iPhone, notifications work once indebt.io is on your Home Screen: tap Share, then Add
-						to Home Screen, then open Indebtio from there and come back to this page.
+						On iPhone, notifications work once {HOST} is on your Home Screen: tap Share, then Add to
+						Home Screen, then open Indebtio from there and come back to this page.
 					</p>
 					<button type="button" class="secondary" data-push-on>
 						Turn on notifications on this device
@@ -633,7 +641,7 @@ export function AccountPage(props: {
 				about={
 					<>
 						For your own scripts. If you only use an assistant, you don't need one.{" "}
-						<a href="https://indebtio.com/docs">Developer docs</a>
+						<a href={`${SITE_URL}/docs`}>Developer docs</a>
 					</>
 				}
 			>
@@ -815,7 +823,7 @@ export function ErrorPage(props: { message: string }) {
 		>
 			<p>
 				Close this window, go back to your assistant and start connecting again. If it keeps
-				happening, the <a href="https://indebtio.com/#connect">setup steps</a> may help.
+				happening, the <a href={`${SITE_URL}/#connect`}>setup steps</a> may help.
 			</p>
 		</Layout>
 	);

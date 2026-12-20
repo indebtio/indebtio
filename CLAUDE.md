@@ -18,6 +18,7 @@ Run from the repo root (pnpm workspace; Node 22/24/26):
 
 ```sh
 pnpm setup      # install, create apps/worker/.dev.vars with random secrets, migrate local DB
+pnpm seed       # sample account in the local DB, made with the core code (apps/worker/scripts/seed.ts)
 pnpm dev        # cf dev on http://localhost:5173
 pnpm test       # Vitest inside the Workers runtime
 pnpm check      # cf workers types + type-aware lint + format check (vp check)

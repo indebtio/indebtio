@@ -36,6 +36,10 @@ export default defineConfig(({ mode }) => {
 				OAUTH_KV: bindings.kv(),
 				// Public origin of the app. Passkeys are bound to its hostname.
 				PUBLIC_URL: bindings.text(production ? "https://indebt.io" : "http://localhost:5173"),
+				// The landing page, with the setup steps, docs, privacy policy and terms the app links to.
+				SITE_URL: bindings.text("https://indebtio.com"),
+				// Shown in the footer, and given to push services as the contact.
+				SUPPORT_EMAIL: bindings.text("support@indebt.io"),
 				// Optional: Google sign-in is hidden unless this and GOOGLE_CLIENT_SECRET are
 				// set. The ID isn't secret. It only works on indebt.io; use your own elsewhere.
 				GOOGLE_CLIENT_ID: bindings.text(
