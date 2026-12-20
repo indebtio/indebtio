@@ -1,0 +1,17 @@
+# Indebtio
+
+> Indebtio is a free, open-source IOU tracker that works inside AI assistants such as Claude, ChatGPT and Cursor, over MCP. It records money lent between people who know each other, reminds the user when to ask for it, and gives the other person a page where they can confirm the debt, report a payment, suggest a plan or dispute it.
+
+Indebtio is not a debt collector. It never contacts the other person, handles money, adds fees or takes legal action. The other person needs no account. There is no paid plan.
+
+To use it, add the remote MCP server https://indebt.io/mcp to an assistant and sign in with a passkey or Google.
+
+## Pages
+
+- [Home](https://indebtio.com/): what it does, how to add it to each assistant, and common questions
+- [Developer docs](https://indebtio.com/docs/): REST API, webhooks, TypeScript client and command line
+- [API reference](https://indebtio.com/docs/api/): every endpoint
+- [OpenAPI description](https://indebt.io/api/v1/openapi.json)
+- [Privacy policy](https://indebtio.com/privacy/)
+- [Terms](https://indebtio.com/terms/)
+- [Source code](https://github.com/indebtio/indebtio) (AGPL-3.0)

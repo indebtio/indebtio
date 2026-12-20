@@ -4,11 +4,49 @@ import CopyField from "../components/CopyField.astro";
 import Wordmark from "../components/Wordmark.astro";
 
 const MCP_URL = "https://indebt.io/mcp";
+const DESCRIPTION =
+	"Lent a friend money? Indebtio is a free IOU tracker for your AI assistant. It keeps the record, reminds you when to nudge and never contacts anyone itself.";
+const SOURCE = "https://github.com/indebtio/indebtio";
+const site = new URL("/", Astro.site).toString();
+const jsonLd = {
+	"@context": "https://schema.org",
+	"@graph": [
+		{
+			"@type": "Organization",
+			"@id": `${site}#organization`,
+			name: "Indebtio",
+			url: site,
+			logo: new URL("/apple-touch-icon.png", site).toString(),
+			email: "support@indebt.io",
+			sameAs: [SOURCE, "https://www.npmjs.com/package/@indebtio/sdk"],
+		},
+		{
+			"@type": "WebSite",
+			"@id": `${site}#website`,
+			name: "Indebtio",
+			url: site,
+			inLanguage: "en",
+			publisher: { "@id": `${site}#organization` },
+		},
+		{
+			"@type": "SoftwareApplication",
+			name: "Indebtio",
+			url: site,
+			description: DESCRIPTION,
+			applicationCategory: "FinanceApplication",
+			operatingSystem: "Any, through an AI assistant such as Claude or ChatGPT",
+			license: `${SOURCE}/blob/main/LICENSE`,
+			offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+			publisher: { "@id": `${site}#organization` },
+		},
+	],
+};
 ---
 
 <Base
-	title="Indebtio: your AI keeps track of who owes what"
-	description="Lent a friend money? Tell your AI assistant. Indebtio keeps the record, reminds you when to nudge, and gives the other person a calm page to settle up. Free and open source."
+	title="Track who owes you money in ChatGPT or Claude · Indebtio"
+	description={DESCRIPTION}
+	jsonLd={jsonLd}
 >
 	<div class="hero-band on-brand">
 		<section class="hero wrap" aria-labelledby="hero-title">
@@ -271,6 +309,59 @@ const MCP_URL = "https://indebt.io/mcp";
 					>Tom borrowed €200 for the concert tickets.</q
 				>
 			</p>
+		</div>
+	</section>
+
+	<section id="questions" class="section wrap row" aria-labelledby="questions-title">
+		<div class="row-head">
+			<h2 id="questions-title">Common questions</h2>
+		</div>
+		<div class="questions">
+			<div>
+				<h3>What is Indebtio?</h3>
+				<p>
+					Indebtio is a free, open-source IOU tracker that works inside AI assistants such as
+					Claude, ChatGPT and Cursor. It records money lent between friends, family or flatmates,
+					reminds you when to ask for it, and gives the other person a page where they can confirm
+					it or say they've paid.
+				</p>
+			</div>
+			<div>
+				<h3>Is it free?</h3>
+				<p>
+					Yes. There's no paid plan and there are no ads. The <a href={SOURCE}>source code</a> is
+					public, and you can run your own copy.
+				</p>
+			</div>
+			<div>
+				<h3>Is Indebtio a debt collector?</h3>
+				<p>
+					No. It keeps records and reminds you. It never contacts the other person, handles money,
+					adds fees or takes legal action.
+				</p>
+			</div>
+			<div>
+				<h3>Does the other person need an account?</h3>
+				<p>
+					No. They open the link you send and see the amount, the reason and the date. To answer,
+					they type the short code you gave them.
+				</p>
+			</div>
+			<div>
+				<h3>What does it store about them?</h3>
+				<p>
+					The name you give them, the debt, and what they write on the page. There's no field for a
+					phone number or email. Debts are kept in a database in the EU. More in
+					the <a href="/privacy/">privacy policy</a>.
+				</p>
+			</div>
+			<div>
+				<h3>Can I use it to split a bill?</h3>
+				<p>
+					Yes, as one debt per person. Tell your assistant who owes their share, and each of them
+					gets their own page.
+				</p>
+			</div>
 		</div>
 	</section>
 </Base>

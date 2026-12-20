@@ -412,6 +412,22 @@
 	max-width: 52ch;
 }
 
+/* Common questions, with their answers in view. */
+.questions {
+	display: grid;
+	gap: var(--space-6);
+}
+
+.questions h3 {
+	font-size: var(--step-1);
+	line-height: 1.3;
+}
+
+.questions p {
+	margin-top: var(--space-2);
+	max-width: 62ch;
+}
+
 /* Connect: one assistant at a time. */
 .connect {
 	display: grid;
