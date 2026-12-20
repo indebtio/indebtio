@@ -674,7 +674,7 @@ export type UndoPaymentInput = {
 
 export type ScheduleReminderInput = {
 	debtId: string;
-	/** The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent. */
+	/** The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. The other person reads it, so it should be short, factual and kind, in the user's language unless they say the other person reads another one, and approved by the user first. */
 	message: string;
 	/** The first date, YYYY-MM-DD. Work it out from "now" in any result. Needed unless the reminder follows the payment plan. */
 	on?: string;
@@ -703,7 +703,7 @@ export type ScheduleReminderInput = {
 
 export type UpdateReminderInput = {
 	reminderId: string;
-	/** The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent. */
+	/** The message the user will send, drafted by you and approved by them. For money owed to the user, put {link} where the debt page link goes; it's filled in when the reminder comes due. If it follows a payment plan, {amount} becomes what's left of that installment. Kind, short and factual, no threats or pressure. The other person reads it, so it should be short, factual and kind, in the user's language unless they say the other person reads another one, and approved by the user first. */
 	message?: string;
 	/** The next date, YYYY-MM-DD */
 	on?: string;
