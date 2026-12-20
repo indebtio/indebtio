@@ -8,9 +8,13 @@ import monoLatin from "@indebtio/brand/fonts/ibm-plex-mono-latin-400-normal.woff
 interface Props {
 	title: string;
 	description: string;
+	/** Structured data for search engines (schema.org). */
+	jsonLd?: object;
+	/** For pages that shouldn't be found, such as the 404 page. */
+	noindex?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, jsonLd, noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
@@ -21,7 +25,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
-		<link rel="canonical" href={canonical} />
+		{noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
 		<link rel="icon" href="/favicon.ico" sizes="48x48" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -31,7 +35,20 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 		<meta property="og:description" content={description} />
 		<meta property="og:url" content={canonical} />
 		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Indebtio" />
+		<meta property="og:image" content={new URL("/og.png", Astro.site)} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Lent someone money? Your AI keeps track. An example list of who owes what." />
+		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="theme-color" content="#002b1f" />
+		{jsonLd && (
+			<script
+				is:inline
+				type="application/ld+json"
+				set:html={JSON.stringify(jsonLd).replaceAll("<", "\\u003c")}
+			/>
+		)}
 	</head>
 	<body>
 		<a class="skip" href="#main">Skip to content</a>
@@ -57,9 +74,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 				<p class="footer-links">
 					<a href="https://github.com/indebtio/indebtio">Source (AGPL-3.0)</a>
 					<a href="https://github.com/indebtio/indebtio/blob/main/SECURITY.md">Security</a>
-					<a href="/docs">Developer docs</a>
-					<a href="/privacy">Privacy</a>
-					<a href="/terms">Terms</a>
+					<a href="/docs/">Developer docs</a>
+					<a href="/privacy/">Privacy</a>
+					<a href="/terms/">Terms</a>
 					<a href="mailto:support@indebt.io">support@indebt.io</a>
 				</p>
 			</div>

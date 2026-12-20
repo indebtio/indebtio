@@ -68,15 +68,15 @@ const contents = groups.map(({ title, id, operations }) => ({
 ---
 
 <Docs
-	title="API reference · Indebtio"
-	description="Every endpoint of the Indebtio REST API, with its input and answer."
+	title="API reference: debts, payments, reminders · Indebtio"
+	description="Every endpoint of the Indebtio REST API for recording debts, payments and reminders, with what you send and what comes back."
 	heading="API reference"
 	lede="Every endpoint, with what you send and what comes back."
 	contents={contents}
 >
 	<p>
 		All paths start with <code>https://indebt.io/api/v1</code>. Fields go in a JSON body unless it says
-		otherwise. New here? Start with the <a href="/docs">guide</a>.
+		otherwise. New here? Start with the <a href="/docs/">guide</a>.
 	</p>
 	{groups.map((group) => (
 		<section>
