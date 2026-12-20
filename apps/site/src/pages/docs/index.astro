@@ -68,7 +68,7 @@ const contents = [
 ---
 
 <Docs
-	title="Developer docs · Indebtio"
+	title="Developer docs: REST API, webhooks and SDK · Indebtio"
 	description="Use Indebtio from your own scripts with the REST API, webhooks and the TypeScript client."
 	heading="Developer docs"
 	lede="Most people use Indebtio through an assistant and never need this page. It's for using your own account from a script. The API follows the same rules as the assistant, and it's free."
@@ -118,14 +118,14 @@ const contents = [
 	<h2 id="webhooks">Webhooks</h2>
 	<p>
 		Indebtio can send a POST to your server when something happens. Add one with{" "}
-		<a href="/docs/api#createWebhook"><code>POST /webhooks</code></a>. The events are{" "}
+		<a href="/docs/api/#createWebhook"><code>POST /webhooks</code></a>. The events are{" "}
 		<code>payment.reported</code>, <code>plan.proposed</code>, <code>debt.acknowledged</code>,{" "}
 		<code>debt.disputed</code>, <code>message.created</code> and <code>reminder.due</code>.
 	</p>
 	<Code label="A webhook delivery" code={hook} />
 	<p>
 		It only says which debt, never names or amounts. Get the rest with{" "}
-		<a href="/docs/api#getDebt"><code>GET /debts/{"{debtId}"}</code></a>. Answer with any 2xx status
+		<a href="/docs/api/#getDebt"><code>GET /debts/{"{debtId}"}</code></a>. Answer with any 2xx status
 		within 10 seconds. Otherwise it's tried again after 15 minutes, 1 hour, 6 hours and 24 hours. A
 		retry has the same <code>id</code>.
 	</p>
@@ -141,7 +141,7 @@ const contents = [
 	<p>The same package has a command line tool. It reads your key from <code>INDEBTIO_API_KEY</code>:</p>
 	<Code label="Use the command line" code={cli} />
 	<p>
-		Every endpoint is in the <a href="/docs/api">API reference</a>. For another language, generate a client from the{" "}
+		Every endpoint is in the <a href="/docs/api/">API reference</a>. For another language, generate a client from the{" "}
 		<a href="https://indebt.io/api/v1/openapi.json">OpenAPI description</a>.
 	</p>
 </Docs>

@@ -88,4 +88,5 @@ Purple/blue gradients; glassmorphism; glowing blobs; eyebrow labels above headin
 3. **What the other person sees** (tint band, the peak): the debt page preview with its title on green and four equal answers.
 4. **How it works:** four numbered steps, as a row.
 5. **Add Indebtio to your assistant:** the address again (secondary Copy) and one disclosure per assistant.
-6. **Green footer:** wordmark, the disclaimer, source, security and conduct links.
+6. **Common questions:** plain answers, always in view, starting with what Indebtio is. They are also what search engines and assistants quote, so keep them factual.
+7. **Green footer:** wordmark, the disclaimer, source, security and conduct links.

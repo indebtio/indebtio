@@ -2,9 +2,18 @@
 	"name": "@indebtio/sdk",
 	"version": "0.4.0",
 	"description": "TypeScript client and command line for Indebtio, a free tracker for money between people",
+	"keywords": [
+		"indebtio",
+		"iou",
+		"debt-tracker",
+		"money-owed",
+		"reminders",
+		"mcp",
+		"api-client"
+	],
 	"license": "MIT",
 	"type": "module",
-	"homepage": "https://indebtio.com/docs",
+	"homepage": "https://indebtio.com/docs/",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/indebtio/indebtio.git",

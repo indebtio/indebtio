@@ -18,10 +18,10 @@ interface Props {
 }
 
 const { title, description, heading, lede, contents } = Astro.props;
-const here = Astro.url.pathname.replace(/\/$/, "");
+const here = Astro.url.pathname.replace(/\/?$/, "/");
 const pages = [
-	{ href: "/docs", label: "Guide" },
-	{ href: "/docs/api", label: "API reference" },
+	{ href: "/docs/", label: "Guide" },
+	{ href: "/docs/api/", label: "API reference" },
 ];
 ---
 

@@ -159,8 +159,8 @@ export function Layout(props: {
 								Indebtio keeps records. It doesn't collect debts, handle money or give legal advice.
 							</p>
 							<p class="footer-links">
-								<a href={`${SITE_URL}/privacy`}>Privacy</a>
-								<a href={`${SITE_URL}/terms`}>Terms</a>
+								<a href={`${SITE_URL}/privacy/`}>Privacy</a>
+								<a href={`${SITE_URL}/terms/`}>Terms</a>
 								<a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
 							</p>
 						</div>
@@ -280,8 +280,8 @@ function ClientContext(props: { client: ConnectingClient }) {
 function AcceptTerms() {
 	return (
 		<p class="hint">
-			By creating an account you accept the <a href={`${SITE_URL}/terms`}>terms</a>. The{" "}
-			<a href={`${SITE_URL}/privacy`}>privacy policy</a> explains what's stored.
+			By creating an account you accept the <a href={`${SITE_URL}/terms/`}>terms</a>. The{" "}
+			<a href={`${SITE_URL}/privacy/`}>privacy policy</a> explains what's stored.
 		</p>
 	);
 }
@@ -641,7 +641,7 @@ export function AccountPage(props: {
 				about={
 					<>
 						For your own scripts. If you only use an assistant, you don't need one.{" "}
-						<a href={`${SITE_URL}/docs`}>Developer docs</a>
+						<a href={`${SITE_URL}/docs/`}>Developer docs</a>
 					</>
 				}
 			>

@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+	The preview image for shared links (apps/site/public/og.png). After a change, from this folder:
+	firefox --headless --window-size 1200,630 --screenshot "$PWD/../../apps/site/public/og.png" "file://$PWD/og.html"
+-->
+<html lang="en">
+	<meta charset="utf-8" />
+	<title>Indebtio</title>
+	<link rel="stylesheet" href="brand.css" />
+	<style>
+		:root { color-scheme: light; }
+		body {
+			display: grid;
+			grid-template-columns: 560px 1fr;
+			gap: 56px;
+			align-items: center;
+			width: 1200px;
+			height: 630px;
+			padding: 0 72px;
+			overflow: hidden;
+		}
+		.mark { height: 44px; }
+		h1 { margin-top: 44px; font-size: 64px; line-height: 1.05; letter-spacing: -0.03em; }
+		.lede { margin-top: 28px; font-size: 27px; line-height: 1.4; color: var(--ink-2); }
+		.sheet { padding: 32px; font-size: 21px; }
+		.sheet > p { margin-top: 24px; }
+		.sheet > p:first-child { margin: 0; font-weight: 600; }
+	</style>
+	<body class="on-brand">
+		<div>
+			<img class="mark" src="wordmark.svg" alt="" />
+			<h1>Lent someone money? Your AI keeps track.</h1>
+			<p class="lede">A free IOU tracker for Claude and ChatGPT</p>
+		</div>
+		<div class="sheet on-paper">
+			<p>Who owes what</p>
+			<p class="ledger owed"><span class="coin"></span><span class="ledger-name">Tom owes you</span><span class="ledger-amount">200.00 EUR</span></p>
+			<p class="ledger owed"><span class="coin half"></span><span class="ledger-name">Sarah owes you</span><span class="ledger-amount">60.00 EUR</span></p>
+			<p class="ledger"><span class="coin"></span><span class="ledger-name">You owe James</span><span class="ledger-amount">120.00 EUR</span></p>
+		</div>
+	</body>
+</html>
