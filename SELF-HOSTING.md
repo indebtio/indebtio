@@ -24,16 +24,14 @@ In `apps/worker/cloudflare.config.ts`, change the production values:
 | --- | --- |
 | `domains` | `["debts.example.com"]` |
 | `PUBLIC_URL` | `https://debts.example.com` |
+| `SITE_URL` | Your own landing page (see below) |
+| `SUPPORT_EMAIL` | An address you read; it's shown in the footer |
 | `GOOGLE_CLIENT_ID` | Empty, or your own (see below) |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Empty, or your own (see below) |
 
 The database is created in the EU. To keep it somewhere else, change or remove `jurisdiction` now; it can't be changed later.
 
-Some pages and messages name indebt.io directly. Find them with `git grep -nE "indebt\.io|indebtio\.com" apps/worker` and change at least:
-
-- the MCP address and the support, privacy and terms links in `src/web/pages.tsx`. You are responsible for the data on your copy, so write your own privacy policy.
-- the contact address for push services in `src/core/push.ts`
-- the account page address in `src/mcp/` and `public/js/push.js`
+You are responsible for the data on your copy, so `SITE_URL` should lead to your own privacy policy and terms. The app links to `/privacy`, `/terms`, `/docs` and `/#connect` there.
 
 ## 3. Deploy
 

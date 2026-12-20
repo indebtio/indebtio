@@ -114,8 +114,7 @@ function build(publicUrl: string): Json {
 		info: {
 			title: "Indebtio API",
 			version: "1",
-			description:
-				"Keep track of money people owe you, and money you owe. Make an API key on indebt.io/account. Each key can make 60 requests a minute. Amounts are decimal strings.",
+			description: `Keep track of money people owe you, and money you owe. Make an API key on ${new URL(publicUrl).host}/account. Each key can make 60 requests a minute. Amounts are decimal strings.`,
 			license: { name: "AGPL-3.0", identifier: "AGPL-3.0-only" },
 		},
 		servers: [{ url: new URL("/api/v1", publicUrl).toString() }],
