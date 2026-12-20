@@ -23,6 +23,11 @@ const REFUSALS: [code: string, message: string][] = [
 		"NOT NULL constraint failed: payments.amount_minor",
 		"This looks like a repeat: the same payment was recorded at the same moment, so this one wasn't. If the user means a second payment, call again with confirmDuplicate: true. Otherwise there's nothing to do.",
 	],
+	// createDebt leaves out the currency if the same debt was just recorded.
+	[
+		"NOT NULL constraint failed: debts.currency",
+		"This looks like a repeat: the same debt was recorded at the same moment, so this one wasn't. If the user means a separate, second debt, call again with confirmDuplicate: true. Otherwise there's nothing to do.",
+	],
 	// replyToDebtor sets the status to NULL if the plan is no longer the proposed one.
 	[
 		"NOT NULL constraint failed: payment_plans.status",

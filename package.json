@@ -9,6 +9,7 @@
 	"scripts": {
 		"setup": "pnpm install && node scripts/setup.mjs",
 		"dev": "pnpm --filter @indebtio/worker dev",
+		"seed": "pnpm --filter @indebtio/worker seed",
 		"test": "pnpm -r --if-present test",
 		"check": "node scripts/sync-brand.mjs --check && pnpm -r --if-present check",
 		"inspector": "pnpm dlx @modelcontextprotocol/inspector",

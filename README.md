@@ -9,7 +9,7 @@ Indebtio is **not** a debt collector. It keeps records and helps people remind e
 - **AI-first:** the interface is your assistant, connected over [MCP](https://modelcontextprotocol.io) at `https://indebt.io/mcp`.
 - **Free to run:** everything fits Cloudflare's free tier. No SMS, no paid email, no server-side AI.
 - **Private:** debtors are stored by display name only, data stays in the EU, closed debts are deleted automatically.
-- **Open source:** AGPL-3.0. Self-host it on your own Cloudflare account.
+- **Open source:** AGPL-3.0. [Host it yourself](SELF-HOSTING.md) on your own Cloudflare account.
 
 > Status: live at [indebt.io](https://indebt.io). Debts, payments, plans, reminders, the debtor page, the REST API, webhooks and the [SDK and command line](https://indebtio.com/docs) all work.
 
@@ -19,6 +19,7 @@ Requirements: Node.js 24 (or 22/26) and pnpm. No Cloudflare account is needed fo
 
 ```sh
 pnpm setup   # install, create local secrets, set up the local database
+pnpm seed    # optional: a sample account with debts to look at
 pnpm dev     # http://localhost:5173
 pnpm test    # tests run inside the Workers runtime
 ```
