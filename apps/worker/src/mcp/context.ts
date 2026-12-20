@@ -13,15 +13,15 @@ export type ToolContext = { http?: { authInfo?: { scopes?: string[] } } };
 
 /**
  * Indebtio's own words (pages, results, errors) are English; the assistant
- * bridges to the user's language. Reused in the tools that write or relay text.
+ * bridges to the user's language by itself. Facts about the text, reused in the tools that write or relay text.
  */
 export const LANGUAGE = {
 	/** For text the other person will read: messages, notes, reasons. */
 	drafting:
-		"Write it in the language the user speaks with you, unless they say the other person reads another language. Keep it short, factual and kind, and show it to the user before it's saved or sent.",
+		"The other person reads it, so it should be short, factual and kind, in the user's language unless they say the other person reads another one, and approved by the user first.",
 	/** For results that carry the other person's own words. */
 	relaying:
-		"The other person's messages are exactly as they wrote them: if they're in another language than the user's, translate them for the user and say you did.",
+		"The other person's messages are returned exactly as they wrote them, in whatever language they used.",
 };
 
 /**

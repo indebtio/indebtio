@@ -93,7 +93,7 @@ export function registerDebtTools(server: McpServer): void {
 		"create_debt",
 		{
 			title: "Record a debt",
-			description: `Records money lent or borrowed. direction "owed_to_me" means the other person owes the user: it gets a calm web page the user can share, and the result includes its link and a 6-digit code. "owed_by_me" means the user owes them: Indebtio just keeps track, and nothing is shared. Currency defaults to the user's home currency, the lent date to today. More money lent to someone who already owes the user usually belongs on the existing debt (update_debt, addAmount): ask if unsure. Afterwards, offer the user a short message with the link and code to send from their own chat app (Indebtio never contacts anyone). ${LANGUAGE.drafting} ${SHARE_NOTE}`,
+			description: `Records money lent or borrowed. direction "owed_to_me" means the other person owes the user: it gets a calm web page the user can share, and the result includes its link and a 6-digit code. "owed_by_me" means the user owes them: Indebtio just keeps track, and nothing is shared. Currency defaults to the user's home currency, the lent date to today. More money lent to someone who already owes the user usually belongs on the existing debt (update_debt, addAmount): ask if unsure. Indebtio never contacts anyone: the user sends the link and code from their own chat app. ${SHARE_NOTE}`,
 			inputSchema: z.object({
 				direction,
 				counterpartyName: z
@@ -400,7 +400,7 @@ export function registerDebtTools(server: McpServer): void {
 		"get_briefing",
 		{
 			title: "What's new",
-			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, totals per currency and an estimate in the home currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. Summarize it for the user in their language, most urgent first. ${LANGUAGE.relaying}`,
+			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, totals per currency and an estimate in the home currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. ${LANGUAGE.relaying}`,
 			inputSchema: z.object({}),
 			annotations: READS,
 		},

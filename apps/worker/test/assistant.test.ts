@@ -111,7 +111,7 @@ it("gives next steps after each action and in the briefing", async () => {
 	const token = await setUp("Grace");
 	const created = await callTool(token, "create_debt", owed("Tom", "100"));
 	expect(created.nextSteps[0]).toContain("link and code");
-	expect(created.nextSteps[0]).toContain("language the user speaks");
+	expect(created.nextSteps[0]).toContain("in the user's language");
 	expect(created.nextSteps[1]).toContain("paid back");
 
 	const mine = await callTool(token, "create_debt", {

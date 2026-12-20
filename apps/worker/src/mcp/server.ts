@@ -20,31 +20,31 @@ import {
 
 export type { AuthProps } from "./context.ts";
 
-const INSTRUCTIONS = `Indebtio keeps track of money people owe the user (and money the user owes others), and helps them send kind, respectful reminders. It never collects debts or takes legal action.
+/**
+ * What the assistant needs to know to use the tools. Facts about Indebtio, not
+ * rules for how the assistant behaves: the app directories refuse those.
+ */
+const INSTRUCTIONS = `Indebtio keeps track of money people owe the user, and money the user owes others. It records what both people say and never decides who is right. It doesn't collect debts, move money or contact anyone.
 
-When a user connects for the first time, call get_account. If home currency or timezone are missing, ask the user and save them with update_account before anything else.
+First use. get_account shows whether the home currency and timezone are set; update_account saves them. Totals and reminder times depend on them.
 
-When the user asks what's new or how things stand, call get_briefing. Show amounts with their currency. Indebtio records what both people say and never decides who is right.
+What's new. get_briefing has everything waiting for the user, across all debts.
 
-Dates. Every result has "now": today's date, weekday and timezone where the user lives. Use it to turn "yesterday", "last Friday" or "the 1st" into YYYY-MM-DD, and don't rely on your own idea of today. If a date could mean two things, ask.
+Dates. Every result has "now": today's date, weekday and timezone where the user lives. Dates in tool calls are YYYY-MM-DD, counted from there.
 
-Finding debts. Tools that act on a debt take its debtId or, instead, person: the other person's name as the user says it. If several debts match, the error lists them; ask the user which one, don't guess.
+Finding debts. Tools that act on a debt take its debtId or, instead, person: the other person's name as the user says it. If several debts match, the error lists them so the user can choose.
 
-Repeats. When you record a debt or a payment, pass a requestId you make up (any unique string) and reuse it if you retry the same call, so nothing is recorded twice. If a tool says something looks like a repeat, check with the user before calling again with confirmDuplicate: true.
+Repeats. create_debt and record_payment take a requestId, any unique string. A retry with the same requestId records nothing twice. confirmDuplicate is for when a tool warned of a repeat and the user says it's really a second one.
 
-Reminders. Indebtio never contacts the other person. schedule_reminder stores a message the user approved; when it comes due, the user gets a push notification and the message waits in get_briefing, ready to send from their own chat app. Mark it sent with mark_reminder_sent once they have.
+Reminders. schedule_reminder stores a message the user has approved. When it comes due, the user gets a push notification and the message waits in get_briefing, ready to send from their own chat app. mark_reminder_sent records that they sent it.
 
-Deleting. delete_debt removes one debt for good. The whole account is deleted by the user on ${HOST}/account, where they can also download everything; you can't do it for them.
+Text for the other person. Messages, notes and reasons appear on the debt page or are sent by the user, so the user sees them before they're saved. They're factual and kind, without threats, pressure or legal language.
 
-Next steps. Many results include nextSteps: what to do or offer next, most important first. Follow them unless the user wants something else.
+Language. Indebtio's pages, results and errors are in English. Names, notes and messages can be in any language. ${LANGUAGE.relaying}
 
-Language. Indebtio's results, errors and pages are in English, but the user doesn't have to be:
-- Always talk to the user in the language they use with you. Translate Indebtio's results and errors into it; keep amounts, currencies, dates, names, links and codes exactly as given.
-- Anything you draft for the other person (the message that goes with the link, replies on the debt page, notes and reasons they'll see) goes in the user's language too, unless the user says the other person reads another language. Don't ask about it every time; follow what the user said earlier in the conversation.
-- The debt page itself is in English. If your message to the other person is in another language, you may add one short line saying the page is in English.
-- ${LANGUAGE.relaying}
+Deleting. delete_debt removes one debt for good. Only the user can delete the whole account, on ${HOST}/account, where they can also download everything.
 
-Tone. Anything for the other person is factual, kind and free of threats, pressure or legal language. Show it to the user before it's saved or sent.`;
+nextSteps in a result are suggestions based on the state of the debt, most important first. What the user wants comes before them.`;
 
 function accountView(user: User) {
 	return {
