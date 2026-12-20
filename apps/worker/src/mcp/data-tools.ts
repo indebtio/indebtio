@@ -8,7 +8,7 @@ import { DomainError } from "../core/errors.ts";
 import { exportCsv, exportJson } from "../core/export.ts";
 import { describeDebt, findDebt } from "../core/lookup.ts";
 import { deleteDebt } from "../core/retention.ts";
-import { currentUser, requireWrite, result, type ToolContext } from "./context.ts";
+import { CHANGES, READS, currentUser, requireWrite, result, type ToolContext } from "./context.ts";
 
 /** More than this fills an assistant's context; the download has no limit. */
 const MAX_INLINE = 60_000;
@@ -21,7 +21,7 @@ export function registerDataTools(server: McpServer): void {
 			description:
 				"All of the user's data: debts in both directions, payments, plans, messages, reminders and the timeline. json has everything; csv has one line per debt and payment, for a spreadsheet. If it's too long to return here, the result only has the download link, which the user opens while signed in.",
 			inputSchema: z.object({ format: z.enum(["json", "csv"]).optional() }),
-			annotations: { readOnlyHint: true },
+			annotations: READS,
 		},
 		async ({ format = "json" }) => {
 			const user = await currentUser();
@@ -62,7 +62,7 @@ export function registerDataTools(server: McpServer): void {
 				direction: z.enum(["owed_to_me", "owed_by_me"]).optional(),
 				confirm: z.boolean().optional().describe("Only after the user confirmed this exact debt"),
 			}),
-			annotations: { readOnlyHint: false, destructiveHint: true },
+			annotations: CHANGES,
 		},
 		async ({ confirm, ...ref }, context: ToolContext) => {
 			requireWrite(context);
