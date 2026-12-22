@@ -8,8 +8,9 @@ const SITE = "https://indebtio.com";
 
 export const CHECKS = [
 	{ what: "The app answers", url: `${APP}/health`, expect: 200 },
-	// Looks the link up in the database; an error there would be a 500.
-	{ what: "The database answers", url: `${APP}/d/uptime-check`, expect: 404 },
+	// Looks the link up in the database; an error there would be a 500. A link shorter
+	// than 16 characters is turned away without looking.
+	{ what: "The database answers", url: `${APP}/d/uptime-check-no-such-debt`, expect: 404 },
 	// Without a token, the MCP server asks for one.
 	{ what: "Assistants can connect", url: `${APP}/mcp`, expect: 401 },
 	{
