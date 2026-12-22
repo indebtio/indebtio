@@ -21,11 +21,35 @@ export function minorDigits(currency: string): number {
 	);
 }
 
-/** Parses "2000", "2000.5" or "2,000.50" into minor units. Throws a DomainError if invalid. */
+/**
+ * An amount with at most a decimal point left in it. People write both 2,000.50
+ * and 2.000,50, and phones offer whichever separator their region uses, so a
+ * lone comma is a decimal comma ("12,50") unless it could also be a thousands
+ * separator ("2,000"). Then it's refused: guessing wrong is off by a thousand.
+ */
+function plainDecimal(amount: string, currency: string, digits: number): string {
+	const clean = amount.replace(/\s/g, "");
+	// Thousands in groups of three, then maybe the other separator and decimals.
+	if (/^\d{1,3}(,\d{3})+\.\d+$/.test(clean) || /^\d{1,3}(,\d{3}){2,}$/.test(clean)) {
+		return clean.replaceAll(",", "");
+	}
+	if (/^\d{1,3}(\.\d{3})+,\d+$/.test(clean) || /^\d{1,3}(\.\d{3}){2,}$/.test(clean)) {
+		return clean.replaceAll(".", "").replace(",", ".");
+	}
+	const comma = /^(\d+),(\d+)$/.exec(clean);
+	if (!comma) return clean;
+	const [, whole = "", rest = ""] = comma;
+	if (rest.length !== 3 || whole.length > 3) return `${whole}.${rest}`;
+	if (digits === 0) return whole + rest;
+	throw new DomainError(
+		`"${amount.trim()}" can be read in two ways. Write ${whole}${rest} ${currency} without the comma, or use a point for decimals, like 12.50.`,
+	);
+}
+
+/** Parses "2000", "2000.5", "2,000.50" or "2000,50" into minor units. Throws a DomainError if invalid. */
 export function toMinor(amount: string, currency: string): number {
 	const digits = minorDigits(currency);
-	const clean = amount.trim().replaceAll(",", "").replaceAll(" ", "");
-	const match = /^(\d+)(?:\.(\d+))?$/.exec(clean);
+	const match = /^(\d+)(?:\.(\d+))?$/.exec(plainDecimal(amount, currency, digits));
 	if (!match)
 		throw new DomainError(`"${amount}" isn't an amount. Use digits like 2000 or 2000.50.`);
 	const [, whole = "0", fraction = ""] = match;

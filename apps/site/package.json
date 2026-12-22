@@ -13,11 +13,11 @@
 	"dependencies": {
 		"@astrojs/cloudflare": "^15.0.0",
 		"@indebtio/brand": "workspace:*",
-		"astro": "^7.5.2",
-		"@indebtio/sdk": "workspace:*"
+		"@indebtio/sdk": "workspace:*",
+		"astro": "^7.5.2"
 	},
 	"devDependencies": {
-		"cf": "^1.1.0",
-		"typescript": "^7.0.2"
+		"cf": "^1.2.0",
+		"typescript": "^7.1.2"
 	}
 }

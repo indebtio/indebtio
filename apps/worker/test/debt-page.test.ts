@@ -165,3 +165,53 @@ it("stops the old link and code after regenerating access", async () => {
 	const page = await (await browser.fetch(fresh)).text();
 	expect(page).toContain("enter the 6-digit code");
 });
+
+async function unlock(path: string, code: string) {
+	const browser = new Browser();
+	await browser.fetch(`${path}/code`, form({ code }));
+	return browser;
+}
+
+it("reads a decimal comma, and records a payment sent twice once", async () => {
+	const { token, debtId, path, code } = await setUp();
+	const browser = await unlock(path, code);
+	const send = (note = "") => browser.fetch(`${path}/payment`, form({ amount: "12,50", note }));
+	const [one, two] = await Promise.all([send(), send()]);
+	expect([one.status, two.status].sort((a, b) => a - b)).toEqual([303, 400]);
+	const refused = one.status === 400 ? one : two;
+	expect(await refused.text()).toContain("You reported this payment a moment ago");
+	// A note tells a real second payment apart.
+	expect((await send("The second one")).status).toBe(303);
+	const { payments } = await callTool(token, "get_debt", { debtId });
+	expect(payments.map((p: { amount: { amount: string } }) => p.amount.amount)).toEqual([
+		"12.50",
+		"12.50",
+	]);
+});
+
+it("limits how fast answers can be sent, but still takes an abuse report", async () => {
+	const { path, code } = await setUp();
+	const browser = await unlock(path, code);
+	const statuses = [];
+	for (let i = 0; i < 25; i++) {
+		statuses.push((await browser.fetch(`${path}/message`, form({ message: `Hi ${i}` }))).status);
+	}
+	expect(statuses[0]).toBe(303);
+	expect(statuses.at(-1)).toBe(429);
+	expect((await browser.fetch(`${path}/abuse`, form({ reason: "Rude" }))).status).toBe(303);
+});
+
+it("takes an abuse report without the code, a few a day, and nothing else", async () => {
+	const { token, debtId, path } = await setUp();
+	const browser = new Browser();
+	expect(await (await browser.fetch(path)).text()).toContain("Write a report");
+	for (let i = 0; i < 5; i++) {
+		const response = await browser.fetch(`${path}/abuse`, form({ reason: "Threats" }));
+		expect(response.headers.get("Location")).toBe(`${path}?done=abuse`);
+	}
+	expect((await browser.fetch(`${path}/abuse`, form({ reason: "Threats" }))).status).toBe(429);
+	const message = await browser.fetch(`${path}/message`, form({ message: "Hi" }));
+	expect(message.headers.get("Location")).toBe(`${path}#answer`);
+	const { messages } = await callTool(token, "get_debt", { debtId });
+	expect(messages).toEqual([]);
+});

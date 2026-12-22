@@ -123,7 +123,8 @@ export function afterAccess(debt: DebtWithBalance): string[] {
 export function forDebt(detail: Awaited<ReturnType<typeof debtDetail>>): string[] {
 	const name = detail.counterpartyName;
 	const steps: string[] = [];
-	for (const payment of detail.payments.filter((p) => p.status === "pending")) {
+	const open = OPEN_STATUSES.includes(detail.status);
+	for (const payment of detail.payments.filter((p) => open && p.status === "pending")) {
 		steps.push(
 			`${name} reported a payment of ${payment.amount.amount} ${payment.amount.currency} (paid ${payment.paidOn}). Ask the user whether they received it, then call respond_to_payment with paymentId ${payment.id}.`,
 		);
@@ -139,11 +140,7 @@ export function forDebt(detail: Awaited<ReturnType<typeof debtDetail>>): string[
 			`${name} says something's wrong; their reason is in messages. Go through it with the user without taking sides. Reply with reply_to_debtor, and set resolveDispute once they agree (correct the total with update_debt first if needed).`,
 		);
 	}
-	if (
-		detail.overdue &&
-		OPEN_STATUSES.includes(detail.status) &&
-		detail.direction === "owed_to_me"
-	) {
+	if (detail.overdue && open && detail.direction === "owed_to_me") {
 		steps.push(
 			`It was due ${detail.dueOn} and ${detail.balanceText} is still open. If the user wants, draft a kind, low-pressure nudge for ${name}. ${LANGUAGE.drafting}`,
 		);
@@ -157,7 +154,7 @@ export function forDebt(detail: Awaited<ReturnType<typeof debtDetail>>): string[
 }
 
 /** The briefing's to-do list: things only the user can decide first, then things to offer. */
-export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): string[] {
+export function forBriefing({ briefing, more }: Awaited<ReturnType<typeof getBriefing>>): string[] {
 	const steps: string[] = [];
 	for (const n of briefing.remindersDue) {
 		steps.push(
@@ -200,6 +197,9 @@ export function forBriefing(briefing: Awaited<ReturnType<typeof getBriefing>>): 
 		steps.push(
 			`Show the user the new messages (${[...new Set(briefing.newMessages.map((m) => m.from))].join(", ")}) and offer to reply with reply_to_debtor. ${LANGUAGE.relaying}`,
 		);
+	}
+	if (more) {
+		steps.push("There's more news than fits here. The next get_briefing has the rest.");
 	}
 	const overdueToMe = briefing.overdue.filter((d) => d.direction === "owed_to_me");
 	if (overdueToMe.length) {

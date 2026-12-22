@@ -17,21 +17,21 @@
 		"db:migrate:production": "cf d1 migrations apply 7e4f1f09-e617-4af9-a665-9e4d19858cb9"
 	},
 	"dependencies": {
-		"@cloudflare/workers-oauth-provider": "^1.4.2",
+		"@cloudflare/workers-oauth-provider": "^1.5.0",
 		"@modelcontextprotocol/server": "2.4.0",
 		"@simplewebauthn/server": "^14.2.1",
-		"agents": "^0.37.0",
-		"hono": "^5.0.3",
+		"agents": "^0.37.1",
+		"hono": "^5.0.4",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@cloudflare/vite-plugin": "^2.1.0",
-		"@cloudflare/vitest-plugin": "^1.12.0",
+		"@cloudflare/vite-plugin": "^2.2.1",
+		"@cloudflare/vitest-plugin": "^1.13.1",
 		"@types/node": "^26.6.12",
-		"cf": "^1.1.0",
-		"typescript": "^7.0.2",
-		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
-		"vite-plus": "1.11.0",
+		"cf": "^1.2.0",
+		"typescript": "^7.1.2",
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+		"vite-plus": "1.11.1",
 		"vitest": "5.1.2"
 	},
 	"engines": {

@@ -70,7 +70,7 @@ export default defineConfig(({ mode }) => {
 				// Web Push (VAPID) signing key: a P-256 private key as JWK JSON. The public
 				// key is derived from it. Rotating it ends every push subscription.
 				VAPID_PRIVATE_JWK: bindings.secret(),
-				// Brute-force protection for sign-in endpoints (per IP).
+				// Brute-force protection for sign-in endpoints (per IP), and answers on a debt page (per debt).
 				AUTH_RATE_LIMIT: bindings.rateLimit({
 					namespace: "1001",
 					simple: { limit: 20, period: 60 },

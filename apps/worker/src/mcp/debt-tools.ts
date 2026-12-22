@@ -191,7 +191,7 @@ export function registerDebtTools(server: McpServer): void {
 		"update_debt",
 		{
 			title: "Update a debt",
-			description: `Changes a debt's name, note or due date. More money lent on the same debt goes in addAmount (it's shown as a dated addition), with a requestId. A mistake in the total goes in correctTotal with a reason, which the other person sees. Every change is kept in the timeline. Notes and reasons appear on the debt page: ${LANGUAGE.drafting}`,
+			description: `Changes a debt's name, note or due date. More money lent on the same debt goes in addAmount (it's shown as a dated addition), with a requestId. A mistake in the total goes in correctTotal with a reason, which the other person sees; if that's what has already been paid, the debt is settled. Every change is kept in the timeline. Notes and reasons appear on the debt page: ${LANGUAGE.drafting}`,
 			inputSchema: z.object({
 				...debtRef,
 				rename: z.string().min(1).max(60).optional().describe("A new name for the other person"),
@@ -225,7 +225,8 @@ export function registerDebtTools(server: McpServer): void {
 				...input,
 				counterpartyName: rename,
 			});
-			return result({ debt: debtView(updated, user.timezone) }, user);
+			const nextSteps = updated.status === "settled" ? next.afterPayment(updated, false) : [];
+			return result({ debt: debtView(updated, user.timezone), nextSteps }, user);
 		},
 	);
 
@@ -406,8 +407,8 @@ export function registerDebtTools(server: McpServer): void {
 		},
 		async () => {
 			const user = await currentUser();
-			const briefing = await getBriefing(db(), user, links(), { markSeen: !isApiCall() });
-			return result({ ...briefing, nextSteps: next.forBriefing(briefing) }, user);
+			const found = await getBriefing(db(), user, links(), { markSeen: !isApiCall() });
+			return result({ ...found.briefing, nextSteps: next.forBriefing(found) }, user);
 		},
 	);
 

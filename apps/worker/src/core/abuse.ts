@@ -75,69 +75,84 @@ export async function listReportedAccounts(db: D1Database): Promise<ReportedAcco
 			blocked_at: string | null;
 			waiting: number;
 		}>();
-	return Promise.all(
-		users.map(async (u) => {
-			const { results: debts } = await db
+	if (!users.length) return [];
+	// Two batches, however many reports there are: a request can make only 50 queries.
+	const debtsOf = await db.batch<{
+		id: string;
+		note: string | null;
+		abuse_reported_at: string;
+		abuse_reviewed_at: string | null;
+	}>(
+		users.map((u) =>
+			db
 				.prepare(
 					`SELECT id, note, abuse_reported_at, abuse_reviewed_at FROM debts
 					 WHERE user_id = ? AND abuse_reported_at IS NOT NULL
 					 ORDER BY abuse_reviewed_at IS NOT NULL, abuse_reported_at LIMIT 20`,
 				)
-				.bind(u.id)
-				.all<{
-					id: string;
-					note: string | null;
-					abuse_reported_at: string;
-					abuse_reviewed_at: string | null;
-				}>();
-			return {
-				userId: u.id,
-				name: u.display_name,
-				since: u.created_at,
-				blockedAt: u.blocked_at,
-				waiting: u.waiting,
-				debts: await Promise.all(
-					debts.map(async (d) => ({
-						debtId: d.id,
-						reportedAt: d.abuse_reported_at,
-						reviewedAt: d.abuse_reviewed_at,
-						note: d.note,
-						...(await evidence(db, d.id)),
-					})),
-				),
-			};
-		}),
+				.bind(u.id),
+		),
 	);
+	const evidence = await readEvidence(
+		db,
+		debtsOf.flatMap(({ results }) => results.map((d) => d.id)),
+	);
+	return users.map((u, i) => ({
+		userId: u.id,
+		name: u.display_name,
+		since: u.created_at,
+		blockedAt: u.blocked_at,
+		waiting: u.waiting,
+		debts: debtsOf[i]!.results.map((d) => ({
+			debtId: d.id,
+			reportedAt: d.abuse_reported_at,
+			reviewedAt: d.abuse_reviewed_at,
+			note: d.note,
+			...evidence.get(d.id)!,
+		})),
+	}));
 }
 
-async function evidence(db: D1Database, debtId: string) {
-	const [reports, written] = await Promise.all([
-		db
-			.prepare(
-				`SELECT json_extract(payload, '$.reason') AS reason, created_at AS at FROM debt_events
-				 WHERE debt_id = ? AND type = 'abuse_report' ORDER BY id DESC LIMIT 20`,
-			)
-			.bind(debtId)
-			.all<{ reason: string; at: string }>(),
-		db
-			.prepare(
-				`SELECT * FROM (
-				   SELECT 'Message' AS kind, body AS text, created_at AS at FROM messages
-				     WHERE debt_id = ?1 AND author = 'creditor'
-				   UNION ALL
-				   SELECT 'Reminder', message, created_at FROM reminders WHERE debt_id = ?1
-				   UNION ALL
-				   SELECT 'Reason', json_extract(payload, '$.reason'), created_at FROM debt_events
-				     WHERE debt_id = ?1 AND actor = 'creditor' AND json_extract(payload, '$.reason') IS NOT NULL
-				   UNION ALL
-				   SELECT 'Note', json_extract(payload, '$.note'), created_at FROM debt_events
-				     WHERE debt_id = ?1 AND type = 'details_updated' AND json_extract(payload, '$.note') IS NOT NULL
-				 ) ORDER BY at DESC LIMIT 50`,
-			)
-			.bind(debtId)
-			.all<{ kind: string; text: string; at: string }>(),
-	]);
-	return { reports: reports.results, written: written.results };
+type Evidence = Pick<ReportedDebt, "reports" | "written">;
+
+/** The reports about each debt, and what its creditor wrote. */
+async function readEvidence(db: D1Database, debtIds: string[]): Promise<Map<string, Evidence>> {
+	if (!debtIds.length) return new Map();
+	const rows = await db.batch(
+		debtIds.flatMap((id) => [
+			db
+				.prepare(
+					`SELECT json_extract(payload, '$.reason') AS reason, created_at AS at FROM debt_events
+					 WHERE debt_id = ? AND type = 'abuse_report' ORDER BY id DESC LIMIT 20`,
+				)
+				.bind(id),
+			db
+				.prepare(
+					`SELECT * FROM (
+					   SELECT 'Message' AS kind, body AS text, created_at AS at FROM messages
+					     WHERE debt_id = ?1 AND author = 'creditor'
+					   UNION ALL
+					   SELECT 'Reminder', message, created_at FROM reminders WHERE debt_id = ?1
+					   UNION ALL
+					   SELECT 'Reason', json_extract(payload, '$.reason'), created_at FROM debt_events
+					     WHERE debt_id = ?1 AND actor = 'creditor' AND json_extract(payload, '$.reason') IS NOT NULL
+					   UNION ALL
+					   SELECT 'Note', json_extract(payload, '$.note'), created_at FROM debt_events
+					     WHERE debt_id = ?1 AND type = 'details_updated' AND json_extract(payload, '$.note') IS NOT NULL
+					 ) ORDER BY at DESC LIMIT 50`,
+				)
+				.bind(id),
+		]),
+	);
+	return new Map(
+		debtIds.map((id, i) => [
+			id,
+			{
+				reports: rows[i * 2]!.results as Evidence["reports"],
+				written: rows[i * 2 + 1]!.results as Evidence["written"],
+			},
+		]),
+	);
 }
 
 /**

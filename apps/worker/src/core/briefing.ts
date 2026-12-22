@@ -24,6 +24,10 @@ const NEWS = [
 	"abuse_reviewed",
 ];
 
+/** The most news and messages in one briefing. The rest come in the next one. */
+const MAX_NEWS = 100;
+const MAX_MESSAGES = 50;
+
 export async function getBriefing(
 	db: D1Database,
 	user: User,
@@ -42,7 +46,7 @@ export async function getBriefing(
 			.prepare(
 				`SELECT e.*, d.counterparty_name, d.currency FROM debt_events e JOIN debts d ON d.id = e.debt_id
 				 WHERE d.user_id = ? AND e.type IN (${NEWS.map(() => "?").join(", ")})
-				   AND e.created_at > ? ORDER BY e.id LIMIT 100`,
+				   AND e.created_at > ? ORDER BY e.id LIMIT ${MAX_NEWS + 1}`,
 			)
 			.bind(user.id, ...NEWS, since ?? "")
 			.all<EventRow & { counterparty_name: string; currency: string }>(),
@@ -50,7 +54,7 @@ export async function getBriefing(
 			.prepare(
 				`SELECT m.debt_id, m.kind, m.body, m.created_at, d.counterparty_name FROM messages m
 				 JOIN debts d ON d.id = m.debt_id
-				 WHERE d.user_id = ? AND m.author = 'debtor' AND m.created_at > ? ORDER BY m.created_at LIMIT 50`,
+				 WHERE d.user_id = ? AND m.author = 'debtor' AND m.created_at > ? ORDER BY m.created_at, m.rowid LIMIT ${MAX_MESSAGES + 1}`,
 			)
 			.bind(user.id, since ?? "")
 			.all<{
@@ -63,7 +67,7 @@ export async function getBriefing(
 		db
 			.prepare(
 				`SELECT p.*, d.counterparty_name, d.currency AS debt_currency FROM payments p JOIN debts d ON d.id = p.debt_id
-				 WHERE d.user_id = ? AND p.status = 'pending' ORDER BY p.created_at`,
+				 WHERE d.user_id = ? AND p.status = 'pending' AND d.status IN ('open', 'disputed') ORDER BY p.created_at`,
 			)
 			.bind(user.id)
 			.all<PaymentRow & { counterparty_name: string; debt_currency: string }>(),
@@ -118,16 +122,22 @@ export async function getBriefing(
 		dueOn: d.due_on,
 	});
 
+	// One more than fits was read, to know whether any are left. The next briefing
+	// starts just before the first one left out, so nothing is skipped.
+	const leftOver = [news.results[MAX_NEWS], messages.results[MAX_MESSAGES]].flatMap((row) =>
+		row ? [new Date(Date.parse(row.created_at) - 1).toISOString()] : [],
+	);
+
 	const briefing = {
 		since,
 		today: day,
 		remindersDue,
-		news: news.results.map((row) => ({
+		news: news.results.slice(0, MAX_NEWS).map((row) => ({
 			debtId: row.debt_id,
 			counterpartyName: row.counterparty_name,
 			...eventView(row, row.currency),
 		})),
-		newMessages: messages.results.map((m) => ({
+		newMessages: messages.results.slice(0, MAX_MESSAGES).map((m) => ({
 			debtId: m.debt_id,
 			from: m.counterparty_name,
 			kind: m.kind,
@@ -175,7 +185,11 @@ export async function getBriefing(
 	};
 
 	if (markSeen) {
-		await db.prepare("UPDATE users SET briefing_seen_at = ? WHERE id = ?").bind(now, user.id).run();
+		const seen = [now, ...leftOver].sort()[0]!;
+		await db
+			.prepare("UPDATE users SET briefing_seen_at = ? WHERE id = ?")
+			.bind(seen, user.id)
+			.run();
 	}
-	return briefing;
+	return { briefing, more: leftOver.length > 0 };
 }

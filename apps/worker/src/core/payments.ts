@@ -14,10 +14,11 @@ import {
 	OPEN_STATUSES,
 	REPEAT_WINDOW,
 	requestIdReused,
+	settleIfPaid,
 	type DebtWithBalance,
 } from "./debts.ts";
 import { DomainError, notFound } from "./errors.ts";
-import { event, type Actor } from "./events.ts";
+import { event } from "./events.ts";
 import { formatMoney, isCurrency, moneyView, toMinor } from "./money.ts";
 import { convertPayment } from "./rates.ts";
 
@@ -117,33 +118,6 @@ async function parsePayment(
 		paidOn,
 	};
 	return { amountMinor, currency, convertedMinor, fxRate, paidOn, note, details };
-}
-
-/**
- * Statements that settle the debt if it's now paid in full. They run after the
- * payment is saved and read the stored amounts, so payments that arrive at the
- * same moment settle it together.
- */
-function settleIfPaid(db: D1Database, debtId: string, actor: Actor): D1PreparedStatement[] {
-	const paidInFull = `id = ? AND status IN ('open', 'disputed') AND amount_minor <=
-		(SELECT SUM(converted_minor) FROM payments WHERE debt_id = debts.id AND status = 'confirmed')`;
-	return [
-		// The event first: once the debt is closed, the condition no longer holds.
-		db
-			.prepare(
-				`INSERT INTO debt_events (debt_id, type, actor, payload)
-				 SELECT id, 'closed', ?, ? FROM debts WHERE ${paidInFull}`,
-			)
-			.bind(actor, JSON.stringify({ outcome: "settled", reason: "Paid in full" }), debtId),
-		db
-			.prepare(
-				`UPDATE debts SET status = 'settled', close_reason = 'Paid in full',
-				   closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
-				   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-				 WHERE ${paidInFull}`,
-			)
-			.bind(debtId),
-	];
 }
 
 /** A payment that a new one may be repeating. Takes the debt, amount, currency and REPEAT_WINDOW. */
@@ -259,7 +233,11 @@ async function checkRepeat(
 	}
 }
 
-/** A payment the debtor reports on the debt page. It waits for the creditor. */
+/**
+ * A payment the debtor reports on the debt page. It waits for the creditor. A
+ * second click on the button finds the first report: the missing status makes
+ * the database refuse it, and commit.ts has the message.
+ */
 export async function reportPayment(db: D1Database, debt: DebtWithBalance, input: PaymentInput) {
 	if (debt.direction !== "owed_to_me") throw notFound();
 	const payment = await parsePayment(db, debt, input);
@@ -269,7 +247,10 @@ export async function reportPayment(db: D1Database, debt: DebtWithBalance, input
 			.prepare(
 				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
 				   fx_rate, paid_on, note, status)
-				 VALUES (?, ?, 'debtor', ?, ?, ?, ?, ?, ?, 'pending')`,
+				 VALUES (?1, ?2, 'debtor', ?3, ?4, ?5, ?6, ?7, ?8, CASE WHEN EXISTS (
+				   SELECT 1 FROM payments WHERE debt_id = ?2 AND reported_by = 'debtor' AND status = 'pending'
+				     AND amount_minor = ?3 AND currency = ?4 AND paid_on = ?7 AND note IS ?8
+				     AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?9)) THEN NULL ELSE 'pending' END)`,
 			)
 			.bind(
 				id,
@@ -280,6 +261,7 @@ export async function reportPayment(db: D1Database, debt: DebtWithBalance, input
 				payment.fxRate,
 				payment.paidOn,
 				payment.note,
+				REPEAT_WINDOW,
 			),
 		event(db, debt.id, "payment_reported", "debtor", {
 			paymentId: id,

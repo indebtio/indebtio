@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 /**
  * The debt page at /d/<token>: what the other person sees. Anyone with the link
- * can read it; answering needs the 6-digit code the creditor shared, after
+ * can read it and report abuse; answering needs the 6-digit code the creditor shared, after
  * which a 30-day cookie for this one link keeps it unlocked.
  */
 import { Hono, type Context } from "hono";
@@ -23,6 +23,7 @@ import {
 } from "../core/debts.ts";
 import { DomainError } from "../core/errors.ts";
 import type { EventRow } from "../core/events.ts";
+import { mayAnswer } from "../core/limits.ts";
 import { formatMoney } from "../core/money.ts";
 import { notifyUser, pushConfig, type PushMessage } from "../core/push.ts";
 import { deliverWebhooks } from "../core/webhooks.ts";
@@ -198,12 +199,17 @@ debtor.post("/:token/:action", async (c) => {
 	const action = c.req.param("action") as Action;
 	const loaded = await load(c);
 	if (!loaded || !ACTIONS.includes(action)) return notFoundPage(c);
-	if (!loaded.unlocked) return c.redirect(`/d/${loaded.token}#answer`, 303);
+	// Reporting abuse needs no code: the person reported is the one who hands it out.
+	if (!loaded.unlocked && action !== "abuse") return c.redirect(`/d/${loaded.token}#answer`, 303);
 	const form = await c.req.formData();
 	const values: Record<string, string> = {};
 	for (const [key, value] of form) if (typeof value === "string") values[key] = value;
 	const { debt } = loaded;
 	const db = c.env.DB;
+	if (!(await mayAnswer(c.env, debt.id, action === "abuse" ? "abuse" : "answer"))) {
+		const message = "That's a lot in a short time, so this wasn't sent. Try again later.";
+		return render(c, loaded, { formError: { action, message }, values }, 429);
+	}
 	try {
 		switch (action) {
 			case "acknowledge":
@@ -365,36 +371,34 @@ function DebtPage(props: PageProps) {
 				<>
 					<Plan {...props} money={money} />
 					<History {...props} money={money} />
-					{unlocked && (
-						<Row
-							id="abuse-title"
-							title="Report abuse"
-							about={`If these notes are threatening or harassing, tell us. Reminders pause, and we'll read your report and what ${name} wrote here. ${name} can see that you reported it, but not what you write.`}
-						>
-							<details class="abuse" open={isOpen("abuse")}>
-								<summary>Write a report</summary>
-								<form method="post" action={`/d/${token}/abuse`} class="stack">
-									{errorFor("abuse")}
-									<div class="field">
-										<label for="abuse-reason">What happened?</label>
-										<textarea
-											id="abuse-reason"
-											name="reason"
-											class="input"
-											rows={3}
-											maxlength={1000}
-											required
-										>
-											{isOpen("abuse") && v.reason}
-										</textarea>
-									</div>
-									<button type="submit" class="secondary wide">
-										Report
-									</button>
-								</form>
-							</details>
-						</Row>
-					)}
+					<Row
+						id="abuse-title"
+						title="Report abuse"
+						about={`If these notes are threatening or harassing, tell us. Reminders pause, and we'll read your report and what ${name} wrote here. ${name} can see that you reported it, but not what you write.`}
+					>
+						<details class="abuse" open={isOpen("abuse")}>
+							<summary>Write a report</summary>
+							<form method="post" action={`/d/${token}/abuse`} class="stack">
+								{errorFor("abuse")}
+								<div class="field">
+									<label for="abuse-reason">What happened?</label>
+									<textarea
+										id="abuse-reason"
+										name="reason"
+										class="input"
+										rows={3}
+										maxlength={1000}
+										required
+									>
+										{isOpen("abuse") && v.reason}
+									</textarea>
+								</div>
+								<button type="submit" class="secondary wide">
+									Report
+								</button>
+							</form>
+						</details>
+					</Row>
 				</>
 			}
 		>

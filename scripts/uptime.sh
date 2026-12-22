@@ -25,8 +25,9 @@ check() {
 app=${APP_URL:-https://indebt.io}
 site=${SITE_URL:-https://indebtio.com}
 check "the app answers" 200 "$app/health"
-# Looks the link up in the database; an error there would be a 500.
-check "the database answers" 404 "$app/d/uptime-check"
+# Looks the link up in the database; an error there would be a 500. A link shorter
+# than 16 characters is turned away without looking.
+check "the database answers" 404 "$app/d/uptime-check-no-such-debt"
 # Without a token, the MCP server asks for one.
 check "assistants can connect" 401 "$app/mcp"
 check "sign-in discovery works" 200 "$app/.well-known/oauth-authorization-server"

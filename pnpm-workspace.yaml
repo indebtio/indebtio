@@ -4,7 +4,7 @@ packages:
 
 # Share Vite+'s core and Vitest with plugins to avoid duplicate runtimes.
 overrides:
-  vite: "npm:@voidzero-dev/vite-plus-core@8.4.4000"
+  vite: "npm:@voidzero-dev/vite-plus-core@8.4.4001"
   vitest: "5.1.2"
   # Until svgo asks for it itself: fixes three advisories.
   css-what: "^8.1.0"
