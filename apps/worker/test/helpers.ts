@@ -172,7 +172,7 @@ export async function connectSession(
 		method: "POST",
 		body: new URLSearchParams({ code: code!.toLowerCase(), next: authorizeUrl }),
 	});
-	expect(signIn.headers.get("Location")).toBe("/account?recovered=1");
+	expect(signIn.headers.get("Location")).toBe(authorizeUrl);
 	const reused = await new Browser().fetch("/auth/recovery", {
 		method: "POST",
 		body: new URLSearchParams({ code: code! }),

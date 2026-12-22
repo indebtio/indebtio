@@ -555,7 +555,8 @@ app.post("/auth/recovery", async (c) => {
 	}
 	await startSession(c, userId);
 	logSecurity("signed_in", { userId, method: "recovery_code" });
-	return c.redirect("/account?recovered=1");
+	// Back to what they were doing, such as connecting an assistant.
+	return c.redirect(next === "/account" ? "/account?recovered=1" : next);
 });
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@
  * (/oauth/register, where nobody is signed in), connecting and renewing their
  * access. KV's free tier allows about 1,000 writes a day. Without limits anyone
  * could use those up, and no assistant could renew its access.
+ * Answers on debt pages are limited too, for the database's own daily writes.
  */
 import { sha256Hex } from "../crypto.ts";
 
@@ -59,6 +60,28 @@ export async function mayRegister(env: Env, ip: string, now = new Date()): Promi
 /** Whether this user's assistants may get or renew access once more today. */
 export function mayGetAccess(db: D1Database, userId: string, now = new Date()): Promise<boolean> {
 	return countToday(db, now.toISOString().slice(0, 10), `access:${userId}`, ACCESS_PER_USER);
+}
+
+/** Answers on one debt page a day: far more than a real conversation needs. */
+export const ANSWERS_PER_DAY = 100;
+/** Abuse reports on one debt a day. They need only the link, and each alerts the operator. */
+export const REPORTS_PER_DAY = 5;
+
+/**
+ * Whether a debt page takes one more answer now. Each is several database writes and a
+ * notification. Abuse reports count apart, so nobody can block them by using up the rest.
+ */
+export async function mayAnswer(
+	env: Env,
+	debtId: string,
+	kind: "answer" | "abuse",
+	now = new Date(),
+): Promise<boolean> {
+	const key = `${kind}:${debtId}`;
+	const { success } = await env.AUTH_RATE_LIMIT.limit({ key });
+	if (!success) return false;
+	const limit = kind === "abuse" ? REPORTS_PER_DAY : ANSWERS_PER_DAY;
+	return countToday(env.DB, now.toISOString().slice(0, 10), key, limit);
 }
 
 /** The cron job's part: forgets old counts and sessions that have expired. */

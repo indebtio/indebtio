@@ -13,9 +13,15 @@
  */
 import { randomId } from "../crypto.ts";
 import type { User } from "../db/users.ts";
-import { readLink, type Links } from "./access.ts";
+import { decryptLink, readLink, type Links } from "./access.ts";
 import { addInterval, clockTime, isoDate, localDateTime, today, zonedInstant } from "./dates.ts";
-import { balanceMinor, getDebt, OPEN_STATUSES, type DebtWithBalance } from "./debts.ts";
+import {
+	balanceMinor,
+	getDebt,
+	OPEN_STATUSES,
+	WITH_BALANCE,
+	type DebtWithBalance,
+} from "./debts.ts";
 import { DomainError, notFound } from "./errors.ts";
 import { formatMoney } from "./money.ts";
 import { listPayments } from "./payments.ts";
@@ -691,24 +697,25 @@ export async function getNudge(
 	if (!row) throw notFound("reminder");
 	const debt = await getDebt(db, userId, row.debt_id);
 	const { message, ...nudge } = row;
-	const filled =
-		nudge.amount_minor === null
-			? message
-			: message.replaceAll("{amount}", formatMoney(nudge.amount_minor, debt.currency));
-	return { nudge, debt, ...(await renderMessage(db, links, debt, filled)) };
+	const link = message.includes("{link}") ? await readLink(db, links, debt.id) : null;
+	return { nudge, debt, ...fillIn(message, nudge.amount_minor, debt.currency, link) };
 }
 
-export async function renderMessage(
-	db: D1Database,
-	links: Links,
-	debt: DebtWithBalance,
+/** The message with {amount} and {link} filled in. */
+function fillIn(
 	message: string,
-): Promise<{ text: string; linkMissing: boolean }> {
-	if (!message.includes("{link}")) return { text: message, linkMissing: false };
-	const link = await readLink(db, links, debt.id);
+	amountMinor: number | null,
+	currency: string,
+	link: string | null,
+) {
+	const text =
+		amountMinor === null
+			? message
+			: message.replaceAll("{amount}", formatMoney(amountMinor, currency));
+	if (!text.includes("{link}")) return { text, linkMissing: false };
 	return link
-		? { text: message.replaceAll("{link}", link), linkMissing: false }
-		: { text: message, linkMissing: true };
+		? { text: text.replaceAll("{link}", link), linkMissing: false }
+		: { text, linkMissing: true };
 }
 
 /** The user sent the message themselves. Marks the given nudge, or the debt's latest one. */
@@ -779,28 +786,44 @@ export function reminderView(r: ReminderRow, debt: DebtWithBalance, timeZone: st
 	};
 }
 
-/** Nudges waiting to be sent, for the briefing and list_reminders. */
+/**
+ * Nudges waiting to be sent, for the briefing and list_reminders. One query for
+ * all of them: a request can make only 50 on the free tier.
+ */
 export async function dueNudges(db: D1Database, links: Links, userId: string) {
 	const { results } = await db
 		.prepare(
-			`SELECT n.id FROM nudges n JOIN debts d ON d.id = n.debt_id
-			 WHERE d.user_id = ? AND n.status = 'due' AND d.status IN ('open', 'disputed')
+			`SELECT d.*, n.id AS nudge_id, n.due_at, n.amount_minor AS nudge_amount_minor, r.message,
+			   a.token_cipher
+			 FROM (${WITH_BALANCE} WHERE d.user_id = ? AND d.status IN ('open', 'disputed')) d
+			 JOIN nudges n ON n.debt_id = d.id AND n.status = 'due'
+			 JOIN reminders r ON r.id = n.reminder_id
+			 LEFT JOIN debt_access a ON a.debt_id = d.id
 			 ORDER BY n.due_at LIMIT 50`,
 		)
 		.bind(userId)
-		.all<{ id: string }>();
+		.all<
+			DebtWithBalance & {
+				nudge_id: string;
+				due_at: string;
+				nudge_amount_minor: number | null;
+				message: string;
+				token_cipher: string | null;
+			}
+		>();
 	return Promise.all(
-		results.map(async ({ id }) => {
-			const { nudge, debt, text, linkMissing } = await getNudge(db, links, userId, id);
+		results.map(async (row) => {
+			const link = row.message.includes("{link}")
+				? await decryptLink(links, row.id, row.token_cipher)
+				: null;
 			return {
-				nudgeId: nudge.id,
-				debtId: debt.id,
-				direction: debt.direction,
-				counterpartyName: debt.counterparty_name,
-				balance: formatMoney(balanceMinor(debt), debt.currency),
-				dueAt: nudge.due_at,
-				text,
-				linkMissing,
+				nudgeId: row.nudge_id,
+				debtId: row.id,
+				direction: row.direction,
+				counterpartyName: row.counterparty_name,
+				balance: formatMoney(balanceMinor(row), row.currency),
+				dueAt: row.due_at,
+				...fillIn(row.message, row.nudge_amount_minor, row.currency, link),
 			};
 		}),
 	);

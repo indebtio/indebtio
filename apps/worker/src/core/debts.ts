@@ -9,7 +9,7 @@ import { issueAccess, type Links } from "./access.ts";
 import { commit } from "./commit.ts";
 import { isoDate, today } from "./dates.ts";
 import { DomainError, notFound } from "./errors.ts";
-import { event, type EventRow } from "./events.ts";
+import { event, type Actor, type EventRow } from "./events.ts";
 import { normalizeName } from "./names.ts";
 import { formatMoney, isCurrency, moneyView, toMinor } from "./money.ts";
 
@@ -397,6 +397,8 @@ export async function updateDebt(
 				.bind(...values, debt.id),
 		);
 	}
+	// A total corrected to what's already been paid leaves nothing to pay.
+	if (input.correctTotal) statements.push(...settleIfPaid(db, debt.id, "creditor"));
 	try {
 		await commit(db, statements);
 	} catch (error) {
@@ -436,6 +438,33 @@ export function closeStatement(
 			 WHERE id = ?`,
 		)
 		.bind(outcome, reason, debtId);
+}
+
+/**
+ * Statements that settle the debt if it's now paid in full. They run after the
+ * payment or corrected total is saved and read the stored amounts, so payments that arrive at the
+ * same moment settle it together.
+ */
+export function settleIfPaid(db: D1Database, debtId: string, actor: Actor): D1PreparedStatement[] {
+	const paidInFull = `id = ? AND status IN ('open', 'disputed') AND amount_minor <=
+		(SELECT SUM(converted_minor) FROM payments WHERE debt_id = debts.id AND status = 'confirmed')`;
+	return [
+		// The event first: once the debt is closed, the condition no longer holds.
+		db
+			.prepare(
+				`INSERT INTO debt_events (debt_id, type, actor, payload)
+				 SELECT id, 'closed', ?, ? FROM debts WHERE ${paidInFull}`,
+			)
+			.bind(actor, JSON.stringify({ outcome: "settled", reason: "Paid in full" }), debtId),
+		db
+			.prepare(
+				`UPDATE debts SET status = 'settled', close_reason = 'Paid in full',
+				   closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+				   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+				 WHERE ${paidInFull}`,
+			)
+			.bind(debtId),
+	];
 }
 
 /** A new link and code for the debt page, if the old ones leaked. The old link stops working. */

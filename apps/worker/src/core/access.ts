@@ -91,7 +91,16 @@ export async function readLink(
 		.prepare("SELECT token_cipher FROM debt_access WHERE debt_id = ?")
 		.bind(debtId)
 		.first<{ token_cipher: string | null }>();
-	const [iv, sealed] = row?.token_cipher?.split(".") ?? [];
+	return decryptLink(links, debtId, row?.token_cipher);
+}
+
+/** As readLink, for a token_cipher that was already read. */
+export async function decryptLink(
+	links: Links,
+	debtId: string,
+	tokenCipher: string | null | undefined,
+): Promise<string | null> {
+	const [iv, sealed] = tokenCipher?.split(".") ?? [];
 	if (!iv || !sealed) return null;
 	try {
 		const token = await crypto.subtle.decrypt(
