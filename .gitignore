@@ -10,3 +10,10 @@ dist/
 .DS_Store
 coverage/
 !.dev.vars.example
+
+# Personal tool settings and notes. Shared guidance is in AGENTS.md.
+/CLAUDE.md
+/PROCESSING.md
+.claude/
+.codex/
+.impeccable/
