@@ -5,9 +5,15 @@
  */
 import { HOST } from "../site.ts";
 import type { getBriefing } from "../core/briefing.ts";
-import { balanceMinor, OPEN_STATUSES, type DebtWithBalance } from "../core/debts.ts";
+import {
+	balanceMinor,
+	OPEN_STATUSES,
+	type CreatedDebt,
+	type DebtWithBalance,
+} from "../core/debts.ts";
 import type { debtDetail } from "../core/detail.ts";
 import { formatMoney } from "../core/money.ts";
+import type { getPerson, spreadPayment } from "../core/people.ts";
 import type { PaymentRow } from "../core/payments.ts";
 import type { ReminderRow } from "../core/reminders.ts";
 import { LANGUAGE } from "./context.ts";
@@ -40,6 +46,43 @@ export function afterCreate(debt: DebtWithBalance, shared: boolean, repeated: bo
 		);
 	}
 	return steps;
+}
+
+/** After splitting a bill: one message per person. */
+export function afterSplit(created: CreatedDebt[]): string[] {
+	const names = created.map(({ debt }) => `${debt.counterparty_name} (${balance(debt)})`);
+	if (created[0]?.repeated) {
+		return [
+			"This bill was already split by an earlier call with the same requestId; nothing new was recorded. The links and codes were in that earlier result. If they're lost, use regenerate_access.",
+		];
+	}
+	return [
+		`Tell the user what each person owes: ${names.join(", ")}. Each has their own link and code, which are private to them, so they go in separate messages rather than a group chat. Offer the user a short, friendly message for each. ${LANGUAGE.drafting}`,
+	];
+}
+
+export function afterSpread(
+	paid: Omit<Awaited<ReturnType<typeof spreadPayment>>, "repeated">,
+	repeated: boolean,
+): string[] {
+	const parts = paid.debts.map((debt, i) => {
+		const what = debt.note ? `"${debt.note}"` : `the debt from ${debt.lentOn}`;
+		const { amount, currency } = paid.payments[i]!.amount;
+		return `${currency} ${amount} on ${what} (${debt.status === "settled" ? "now settled" : `${debt.balanceText} left`})`;
+	});
+	return [
+		`${repeated ? "This payment was already recorded by an earlier call with the same requestId; nothing new was recorded. " : ""}Tell the user how it was spread: ${parts.join(", ")}.`,
+	];
+}
+
+export function forPerson(found: Awaited<ReturnType<typeof getPerson>>): string[] {
+	if (!found.debts.length) {
+		return [`There's nothing open between the user and ${found.name}. Tell the user, briefly.`];
+	}
+	const both = found.totals.some((t) => Number(t.owedToMe) && Number(t.owedByMe));
+	return [
+		`Tell the user how they stand with ${found.name}, starting with the net.${both ? " They owe each other: the net is what's left if both sides call it even, which only they can agree." : ""}`,
+	];
 }
 
 export function afterPayment(debt: DebtWithBalance, repeated: boolean): string[] {

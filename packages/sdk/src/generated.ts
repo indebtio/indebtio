@@ -32,6 +32,8 @@ export type Account = {
 	homeCurrency: string | null;
 	timezone: string | null;
 	retentionMonths: number;
+	/** Whether debt pages show how to pay you */
+	paymentDetailsSet: boolean;
 	/** ISO 8601 date and time, UTC */
 	createdAt: string;
 	onboardingComplete: boolean;
@@ -438,6 +440,181 @@ export type Share = {
 	};
 };
 
+export type BillSplit = {
+	total: {
+		/** Decimal, e.g. 200.50 */
+		amount: string;
+		currency: string;
+	};
+	userShare: {
+		/** Decimal, e.g. 200.50 */
+		amount: string;
+		currency: string;
+	};
+	debts: Array<{
+		debt: {
+			id: string;
+			direction: "owed_to_me" | "owed_by_me";
+			counterpartyName: string;
+			amount: {
+				/** Decimal, e.g. 200.50 */
+				amount: string;
+				currency: string;
+			};
+			paid: {
+				/** Decimal, e.g. 200.50 */
+				amount: string;
+				currency: string;
+			};
+			balance: {
+				/** Decimal, e.g. 200.50 */
+				amount: string;
+				currency: string;
+			};
+			balanceText: string;
+			/** YYYY-MM-DD */
+			lentOn: string;
+			dueOn: string | null;
+			overdue: boolean;
+			note: string | null;
+			/** open, disputed, settled, forgiven or written_off */
+			status: string;
+			closeReason: string | null;
+			closedAt: string | null;
+			hasDebtPage: boolean;
+			/** ISO 8601 date and time, UTC */
+			createdAt: string;
+		};
+		share: {
+			link: string;
+			code: string;
+			note: string;
+		} | null;
+	}>;
+};
+
+export type Person = {
+	name: string;
+	totals: Array<{
+		currency: string;
+		owedToMe: string;
+		owedByMe: string;
+		net: string;
+	}>;
+	homeEstimate: {
+		currency: string;
+		owedToMe: string;
+		owedByMe: string;
+		net: string;
+		/** YYYY-MM-DD */
+		ratesFrom: string;
+		leftOut: Array<string>;
+	} | null;
+	debts: Array<{
+		id: string;
+		direction: "owed_to_me" | "owed_by_me";
+		counterpartyName: string;
+		amount: {
+			/** Decimal, e.g. 200.50 */
+			amount: string;
+			currency: string;
+		};
+		paid: {
+			/** Decimal, e.g. 200.50 */
+			amount: string;
+			currency: string;
+		};
+		balance: {
+			/** Decimal, e.g. 200.50 */
+			amount: string;
+			currency: string;
+		};
+		balanceText: string;
+		/** YYYY-MM-DD */
+		lentOn: string;
+		dueOn: string | null;
+		overdue: boolean;
+		note: string | null;
+		/** open, disputed, settled, forgiven or written_off */
+		status: string;
+		closeReason: string | null;
+		closedAt: string | null;
+		hasDebtPage: boolean;
+		/** ISO 8601 date and time, UTC */
+		createdAt: string;
+	}>;
+	closedDebts: number;
+};
+
+export type PaymentSpread = {
+	name: string;
+	amount: {
+		/** Decimal, e.g. 200.50 */
+		amount: string;
+		currency: string;
+	};
+	payments: Array<{
+		id: string;
+		reportedBy: "creditor" | "debtor";
+		amount: {
+			/** Decimal, e.g. 200.50 */
+			amount: string;
+			currency: string;
+		};
+		/** In the debt's currency, if the payment was in another */
+		countsAs?: {
+			/** Decimal, e.g. 200.50 */
+			amount: string;
+			currency: string;
+		};
+		exchangeRate?: number;
+		/** YYYY-MM-DD */
+		paidOn: string;
+		note: string | null;
+		/** Who wrote the note */
+		noteFrom: "user" | "other_person" | null;
+		status: "pending" | "confirmed" | "rejected" | "undone";
+		/** ISO 8601 date and time, UTC */
+		reportedAt: string;
+		decidedAt: string | null;
+		undoneAt: string | null;
+		debtId: string;
+	}>;
+	debts: Array<{
+		id: string;
+		direction: "owed_to_me" | "owed_by_me";
+		counterpartyName: string;
+		amount: {
+			/** Decimal, e.g. 200.50 */
+			amount: string;
+			currency: string;
+		};
+		paid: {
+			/** Decimal, e.g. 200.50 */
+			amount: string;
+			currency: string;
+		};
+		balance: {
+			/** Decimal, e.g. 200.50 */
+			amount: string;
+			currency: string;
+		};
+		balanceText: string;
+		/** YYYY-MM-DD */
+		lentOn: string;
+		dueOn: string | null;
+		overdue: boolean;
+		note: string | null;
+		/** open, disputed, settled, forgiven or written_off */
+		status: string;
+		closeReason: string | null;
+		closedAt: string | null;
+		hasDebtPage: boolean;
+		/** ISO 8601 date and time, UTC */
+		createdAt: string;
+	}>;
+};
+
 export type Payment = {
 	payment: {
 		id: string;
@@ -670,6 +847,54 @@ export type RecordPaymentInput = {
 	confirmDuplicate?: boolean;
 };
 
+export type SplitBillInput = {
+	/** The whole bill, e.g. "120" */
+	total: string | number;
+	/** ISO 4217 code, e.g. EUR, USD, GBP */
+	currency?: string;
+	/** Everyone who owes the user a share, without the user */
+	people: Array<{
+		/** The other person's name */
+		name: string;
+		/** What this person owes, if it isn't an equal share */
+		amount?: string | number;
+	}>;
+	/** Whether the user also has a share of the bill. Default true. */
+	includeUser?: boolean;
+	/** When the user paid the bill, as YYYY-MM-DD. Work it out from "now" in any result. */
+	lentOn?: string;
+	/** When it should be paid back, as YYYY-MM-DD. Work it out from "now" in any result. */
+	dueOn?: string;
+	/** What it was for, e.g. Dinner on Friday. Everyone sees it on their page. */
+	note?: string;
+	/** A unique string you make up for this action. Reuse it if you retry the same call, so nothing is recorded twice. */
+	requestId?: string;
+	/** Only after the user confirms it's really a second one, when a tool warned of a repeat */
+	confirmDuplicate?: boolean;
+};
+
+export type GetPersonInput = {
+	person: string;
+};
+
+export type SpreadPaymentInput = {
+	person: string;
+	/** Who paid, needed only when both owe each other: owed_to_me if they paid the user, owed_by_me if the user paid them */
+	direction?: "owed_to_me" | "owed_by_me";
+	/** Decimal amount in the debt's currency, e.g. "200" or "200.50" */
+	amount: string | number;
+	/** Needed only when the debts are in several currencies */
+	currency?: string;
+	/** When it was paid, as YYYY-MM-DD. Work it out from "now" in any result. */
+	paidOn?: string;
+	/** e.g. bank transfer, cash */
+	note?: string;
+	/** A unique string you make up for this action. Reuse it if you retry the same call, so nothing is recorded twice. */
+	requestId?: string;
+	/** Only after the user confirms it's really a second one, when a tool warned of a repeat */
+	confirmDuplicate?: boolean;
+};
+
 export type RespondToPaymentInput = {
 	paymentId: string;
 	decision: "confirm" | "reject";
@@ -849,6 +1074,27 @@ export const operations = {
 		required: ["debtId","amount"],
 		fields: { debtId: "string", amount: "string", currency: "string", countsAs: "string", paidOn: "string", note: "string", requestId: "string", confirmDuplicate: "boolean" },
 	},
+	splitBill: {
+		method: "POST",
+		path: "/bills",
+		summary: "Split a bill: one debt per person. The links and codes are only in this answer",
+		required: ["total","people"],
+		fields: { total: "string", currency: "string", people: "json", includeUser: "boolean", lentOn: "string", dueOn: "string", note: "string", requestId: "string", confirmDuplicate: "boolean" },
+	},
+	getPerson: {
+		method: "GET",
+		path: "/people/{person}",
+		summary: "Every open debt with one person, and the net",
+		required: ["person"],
+		fields: { person: "string" },
+	},
+	spreadPayment: {
+		method: "POST",
+		path: "/people/{person}/payments",
+		summary: "Record one payment over several debts with the same person",
+		required: ["person","amount"],
+		fields: { person: "string", direction: "string", amount: "string", currency: "string", paidOn: "string", note: "string", requestId: "string", confirmDuplicate: "boolean" },
+	},
 	respondToPayment: {
 		method: "POST",
 		path: "/payments/{paymentId}/respond",
@@ -984,6 +1230,21 @@ export abstract class Operations {
 	/** Record a payment. It counts at once */
 	recordPayment(input: RecordPaymentInput): Promise<Payment> {
 		return this.request("recordPayment", input);
+	}
+
+	/** Split a bill: one debt per person. The links and codes are only in this answer */
+	splitBill(input: SplitBillInput): Promise<BillSplit> {
+		return this.request("splitBill", input);
+	}
+
+	/** Every open debt with one person, and the net */
+	getPerson(input: GetPersonInput): Promise<Person> {
+		return this.request("getPerson", input);
+	}
+
+	/** Record one payment over several debts with the same person */
+	spreadPayment(input: SpreadPaymentInput): Promise<PaymentSpread> {
+		return this.request("spreadPayment", input);
 	}
 
 	/** Confirm or reject a payment the other person reported */

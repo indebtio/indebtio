@@ -12,6 +12,13 @@ export interface User {
 	blocked_at: string | null;
 	/** Part of what a remembered approval is tied to; see forgetConsents. */
 	consent_version: number;
+	/** How to pay the user, shown on their debt pages (src/core/pay.ts). */
+	pay_name: string | null;
+	pay_iban: string | null;
+	pay_link: string | null;
+	pay_note: string | null;
+	/** The hash of the private calendar's token (src/core/calendar.ts). */
+	calendar_hash: string | null;
 	created_at: string;
 	updated_at: string;
 }

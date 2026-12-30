@@ -3,6 +3,7 @@ import type { User } from "../db/users.ts";
 import { debtView, WITH_BALANCE, type DebtWithBalance } from "./debts.ts";
 import { eventView, type EventRow } from "./events.ts";
 import { toDecimal } from "./money.ts";
+import { payDetails } from "./pay.ts";
 import { paymentView, type PaymentRow } from "./payments.ts";
 import type { ReminderRow } from "./reminders.ts";
 import { messageView, planView, type MessageRow, type PlanRow } from "./thread.ts";
@@ -48,6 +49,7 @@ export async function exportJson(db: D1Database, user: User) {
 			homeCurrency: user.home_currency,
 			timezone: user.timezone,
 			retentionMonths: user.retention_months,
+			paymentDetails: payDetails(user),
 			createdAt: user.created_at,
 		},
 		debts: (debts!.results as DebtWithBalance[]).map((debt) => ({

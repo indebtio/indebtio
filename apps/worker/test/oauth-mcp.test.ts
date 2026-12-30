@@ -44,10 +44,18 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 		"get_account",
 		"get_briefing",
 		"get_debt",
+		"get_person",
 		"list_debts",
 		"list_reminders",
 	];
-	const adds = ["create_debt", "mark_reminder_sent", "record_payment", "schedule_reminder"];
+	const adds = [
+		"create_debt",
+		"mark_reminder_sent",
+		"record_payment",
+		"schedule_reminder",
+		"split_bill",
+		"spread_payment",
+	];
 	expect(hints(true, false)).toEqual(reads);
 	expect(hints(false, false)).toEqual(adds);
 	expect(hints(false, true)).toHaveLength(tools.result.tools.length - reads.length - adds.length);
@@ -59,6 +67,7 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 		"get_account",
 		"get_briefing",
 		"get_debt",
+		"get_person",
 		"list_debts",
 		"list_reminders",
 		"mark_reminder_sent",
@@ -67,6 +76,8 @@ it("connects an MCP client over OAuth and calls tools", async () => {
 		"reply_to_debtor",
 		"respond_to_payment",
 		"schedule_reminder",
+		"split_bill",
+		"spread_payment",
 		"undo_payment",
 		"update_account",
 		"update_debt",

@@ -45,6 +45,8 @@ import {
 import {
 	AccountDeletedPage,
 	AccountPage,
+	CalendarPage,
+	PayPage,
 	ApiKeyPage,
 	ConsentPage,
 	type Assistant,
@@ -60,6 +62,9 @@ import { balanceMinor } from "../core/debts.ts";
 import { DomainError } from "../core/errors.ts";
 import { mayGetAccess, maySignUp, network } from "../core/limits.ts";
 import { exportCsv, exportJson } from "../core/export.ts";
+import { calendarFeed, calendarUser, makeCalendar, removeCalendar } from "../core/calendar.ts";
+import { parsePayDetails, payDetails, savePayDetails } from "../core/pay.ts";
+import { spaced } from "./pay.tsx";
 import { formatMoney } from "../core/money.ts";
 import {
 	countSubscriptions,
@@ -200,6 +205,8 @@ app.get("/account", async (c) => {
 			confirmed: "Thanks, it's you. For the next 10 minutes you can make the change.",
 			removed: "Passkey removed, and you're signed out on all other devices.",
 			"signed-out": "You're signed out everywhere except here.",
+			pay: "Saved. Your debt pages show this once the other person has entered their code.",
+			calendar: "The calendar address has stopped working.",
 		}[c.req.query("done") ?? ""] ??
 		(c.req.query("recovered") === "1"
 			? "You signed in with a recovery code. Add a passkey on this device so you don't run out."
@@ -435,6 +442,66 @@ app.post("/account/keys/remove", async (c) => {
 	await deleteApiKey(c.env.DB, user.id, field(await c.req.formData(), "id"));
 	logSecurity("api_key_removed", { userId: user.id });
 	return c.redirect("/account", 303);
+});
+
+// How to pay the user, shown on their debt pages. Only here and not as an MCP tool:
+// see src/core/pay.ts. The form is behind the fresh sign-in, so nothing typed is lost.
+app.get("/account/pay", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account/pay");
+	const confirm = await confirmFirst(c, "/account/pay");
+	if (confirm) return c.redirect(confirm);
+	const { name = null, iban = null, link = null, note = null } = payDetails(user) ?? {};
+	return c.html(<PayPage values={{ name, iban: iban && spaced(iban), link, note }} />);
+});
+
+app.post("/account/pay", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account/pay", 303);
+	const confirm = await confirmFirst(c, "/account/pay");
+	if (confirm) return c.redirect(confirm, 303);
+	const form = await c.req.formData();
+	const [name, iban, link, note] = ["name", "iban", "link", "note"].map((key) => field(form, key));
+	const values = { name: name!, iban: iban!, link: link!, note: note! };
+	try {
+		await savePayDetails(c.env.DB, user.id, parsePayDetails(values));
+	} catch (error) {
+		if (!(error instanceof DomainError)) throw error;
+		return c.html(<PayPage values={values} error={error.message} />, 400);
+	}
+	logSecurity("pay_details_changed", { userId: user.id });
+	return c.redirect("/account?done=pay", 303);
+});
+
+// Only here too: whoever has the address can read what's in the calendar.
+app.post("/account/calendar", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	const confirm = await confirmFirst(c);
+	if (confirm) return c.redirect(confirm, 303);
+	const address = await makeCalendar(c.env.DB, user.id, c.env.PUBLIC_URL);
+	logSecurity("calendar_made", { userId: user.id });
+	return c.html(<CalendarPage address={address} />);
+});
+
+app.post("/account/calendar/remove", async (c) => {
+	const user = await currentUser(c);
+	if (!user) return c.redirect("/login?next=/account", 303);
+	await removeCalendar(c.env.DB, user.id);
+	logSecurity("calendar_removed", { userId: user.id });
+	return c.redirect("/account?done=calendar", 303);
+});
+
+app.get("/c/:file{[A-Za-z0-9_-]{16,64}\\.ics}", async (c) => {
+	const token = c.req.param("file").slice(0, -4);
+	const user = await calendarUser(c.env.DB, token);
+	if (!user) return c.text("This calendar doesn't exist any more.", 404);
+	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: `calendar:${user.id}` });
+	if (!success) return c.text("Too many requests. Wait a minute and try again.", 429);
+	return c.body(await calendarFeed(c.env.DB, user), 200, {
+		"Content-Type": "text/calendar; charset=utf-8",
+		"X-Robots-Tag": "noindex, nofollow",
+	});
 });
 
 app.post("/account/google/remove", async (c) => {

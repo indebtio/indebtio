@@ -66,13 +66,13 @@ export async function currentUser(): Promise<User> {
  * Tools that change data need the "write" scope; the user may have granted only
  * "read". Each call counts toward the user's daily limit.
  */
-export async function requireWrite(context: ToolContext): Promise<void> {
+export async function requireWrite(context: ToolContext, changes = 1): Promise<void> {
 	if (!context.http?.authInfo?.scopes?.includes("write")) {
 		throw new Error(
 			'This assistant was only given read access. Reconnect Indebtio and allow "Create and change" to make changes.',
 		);
 	}
-	if (!(await mayChange(env.DB, userId()))) {
+	if (!(await mayChange(env.DB, userId(), changes))) {
 		throw new RateLimitError(
 			`That's ${CHANGES_PER_DAY} changes today, the most one account can make in a day, so this one wasn't made. Reading still works, and changes work again after midnight UTC.`,
 		);

@@ -7,11 +7,11 @@ import type { User } from "../db/users.ts";
 import { addInterval, today } from "./dates.ts";
 import { balanceMinor, listDebts } from "./debts.ts";
 import { eventView, type EventRow } from "./events.ts";
-import { homeConverter } from "./home.ts";
 import { formatMoney, toDecimal } from "./money.ts";
 import { paymentView, type PaymentRow } from "./payments.ts";
 import { dueNudges } from "./reminders.ts";
 import { listDeletingSoon } from "./retention.ts";
+import { totalsOf } from "./totals.ts";
 import type { Links } from "./access.ts";
 
 /** Debtor actions worth reporting, and the outcome of an abuse review. Their messages are listed in full under newMessages. */
@@ -91,28 +91,7 @@ export async function getBriefing(
 		listDeletingSoon(db, user.id),
 	]);
 
-	// Totals per currency for open debts, both ways.
-	const totals = new Map<string, { owedToMe: number; owedByMe: number }>();
-	for (const debt of debts) {
-		const total = totals.get(debt.currency) ?? { owedToMe: 0, owedByMe: 0 };
-		if (debt.direction === "owed_to_me") total.owedToMe += balanceMinor(debt);
-		else total.owedByMe += balanceMinor(debt);
-		totals.set(debt.currency, total);
-	}
-
-	// One estimate of it all in the home currency. Currencies the ECB doesn't cover are left out, and named.
-	const home = await homeConverter(db, user, debts);
-	const estimate = { owedToMe: 0, owedByMe: 0 };
-	const leftOut: string[] = [];
-	for (const [currency, t] of totals) {
-		const toMe = home.convert(t.owedToMe, currency);
-		const byMe = home.convert(t.owedByMe, currency);
-		if (toMe === null || byMe === null) leftOut.push(currency);
-		else {
-			estimate.owedToMe += toMe;
-			estimate.owedByMe += byMe;
-		}
-	}
+	const { totals, homeEstimate } = await totalsOf(db, user, debts);
 
 	const summary = (d: (typeof debts)[number]) => ({
 		debtId: d.id,
@@ -161,26 +140,10 @@ export async function getBriefing(
 		disputed: debts.filter((d) => d.status === "disputed").map(summary),
 		overdue: debts.filter((d) => d.due_on && d.due_on < day).map(summary),
 		dueThisWeek: debts.filter((d) => d.due_on && d.due_on >= day && d.due_on <= soon).map(summary),
-		totals: [...totals].map(([currency, t]) => ({
-			currency,
-			owedToMe: toDecimal(t.owedToMe, currency),
-			owedByMe: toDecimal(t.owedByMe, currency),
-			net: toDecimal(t.owedToMe - t.owedByMe, currency),
-		})),
+		totals,
 		/** Closed debts that will be deleted automatically (the user's retention setting). */
 		deletingSoon,
-		/** Only when there's more than the home currency to add up. */
-		homeEstimate:
-			home.home && home.ratesFrom
-				? {
-						currency: home.home,
-						owedToMe: toDecimal(estimate.owedToMe, home.home),
-						owedByMe: toDecimal(estimate.owedByMe, home.home),
-						net: toDecimal(estimate.owedToMe - estimate.owedByMe, home.home),
-						ratesFrom: home.ratesFrom,
-						leftOut,
-					}
-				: null,
+		homeEstimate,
 		openDebts: debts.length,
 	};
 

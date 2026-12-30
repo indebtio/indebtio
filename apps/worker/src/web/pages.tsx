@@ -5,6 +5,7 @@ import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import type { PasskeyInfo, User } from "../db/users.ts";
+import { payDetails } from "../core/pay.ts";
 import { HOST, SITE_URL, SUPPORT_EMAIL } from "../site.ts";
 
 // Hono's JSX escapes every interpolated value, which matters on the consent
@@ -489,6 +490,7 @@ export function AccountPage(props: {
 	assistants: Assistant[];
 	apiKeys: ApiKey[];
 }) {
+	const pay = payDetails(props.user);
 	const noCodes = props.recoveryCodesLeft === 0;
 	const low = !noCodes && props.recoveryCodesLeft <= 2;
 	const onlyGoogle = props.google && props.passkeys.length === 0 && noCodes;
@@ -634,6 +636,49 @@ export function AccountPage(props: {
 						Turn off notifications on this device
 					</button>
 				</div>
+			</Row>
+			<Row
+				id="pay-title"
+				title="How people pay you"
+				about="Your debt pages can show your bank account or a payment link, once the other person has entered their code. Indebtio never handles the money."
+			>
+				{pay ? (
+					<dl class="facts">
+						{pay.iban && <Fact name="Bank account" value={`…${pay.iban.slice(-4)}`} />}
+						{pay.link && <Fact name="Payment link" value={new URL(pay.link).hostname} />}
+						{pay.note && <Fact name="Other" value={pay.note} />}
+					</dl>
+				) : (
+					<p>Not set, so your debt pages don't say how to pay.</p>
+				)}
+				<div class="actions">
+					<a class="button secondary" href="/account/pay">
+						{pay ? "Change" : "Add how to pay you"}
+					</a>
+				</div>
+			</Row>
+			<Row
+				id="calendar-title"
+				title="Calendar"
+				about="See due dates and reminders in your own calendar app. It gets a private address to subscribe to."
+			>
+				{props.user.calendar_hash && (
+					<form class="item" method="post" action="/account/calendar/remove">
+						<p>
+							<strong>Calendar address</strong>
+							<br />
+							<span class="hint">On. Calendar apps look for changes every few hours.</span>
+						</p>
+						<button type="submit" class="secondary">
+							Turn off
+						</button>
+					</form>
+				)}
+				<form method="post" action="/account/calendar">
+					<button type="submit" class="secondary">
+						{props.user.calendar_hash ? "Make a new address" : "Make a calendar address"}
+					</button>
+				</form>
 			</Row>
 			<Row
 				id="keys-title"
@@ -793,6 +838,109 @@ export function ApiKeyPage(props: { apiKey: string }) {
 			<a class="button primary" href="/account">
 				Done
 			</a>
+		</Layout>
+	);
+}
+
+export function CalendarPage(props: { address: string }) {
+	return (
+		<Layout
+			title="Your calendar address"
+			heading="Your calendar address"
+			lede="Copy it now. It isn't shown again, but you can always make a new one."
+		>
+			<p class="address mono">{props.address}</p>
+			<p>
+				In your calendar app, add a calendar by address (Google Calendar: Other calendars, From URL.
+				Apple Calendar: File, New Calendar Subscription).
+			</p>
+			<p>
+				Anyone who has the address can see the names, amounts and dates in it, so keep it to
+				yourself.
+			</p>
+			<a class="button primary" href="/account">
+				Done
+			</a>
+		</Layout>
+	);
+}
+
+export function PayPage(props: {
+	values: Record<"name" | "iban" | "link" | "note", string | null>;
+	error?: string;
+}) {
+	const { values } = props;
+	return (
+		<Layout
+			title="How people pay you"
+			heading="How people pay you"
+			lede="Your debt pages show this once the other person has entered their code. Fill in what you use and leave the rest empty."
+		>
+			<ErrorSlot message={props.error} />
+			<form method="post" action="/account/pay" class="stack">
+				<div class="field">
+					<label for="pay-iban">Bank account (IBAN)</label>
+					<input
+						id="pay-iban"
+						name="iban"
+						class="input mono"
+						maxlength={42}
+						autocomplete="off"
+						spellcheck={false}
+						value={values.iban ?? undefined}
+					/>
+				</div>
+				<div class="field">
+					<label for="pay-name">Name on the bank account</label>
+					<input
+						id="pay-name"
+						name="name"
+						class="input"
+						maxlength={70}
+						autocomplete="name"
+						aria-describedby="pay-name-hint"
+						value={values.name ?? undefined}
+					/>
+					<p class="hint" id="pay-name-hint">
+						For debts in euro, the page also shows a QR code that many European banking apps can
+						scan.
+					</p>
+				</div>
+				<div class="field">
+					<label for="pay-link">Payment link</label>
+					<input
+						id="pay-link"
+						name="link"
+						class="input"
+						maxlength={300}
+						inputmode="url"
+						autocomplete="off"
+						aria-describedby="pay-link-hint"
+						value={values.link ?? undefined}
+					/>
+					<p class="hint" id="pay-link-hint">
+						For example from PayPal, Revolut, Wise, MobilePay, Vipps, Venmo or Tikkie.
+					</p>
+				</div>
+				<div class="field">
+					<label for="pay-note">Anything else</label>
+					<input
+						id="pay-note"
+						name="note"
+						class="input"
+						maxlength={200}
+						autocomplete="off"
+						aria-describedby="pay-note-hint"
+						value={values.note ?? undefined}
+					/>
+					<p class="hint" id="pay-note-hint">
+						For example a MobilePay or Swish number, or an account without an IBAN.
+					</p>
+				</div>
+				<button type="submit" class="primary wide">
+					Save
+				</button>
+			</form>
 		</Layout>
 	);
 }
