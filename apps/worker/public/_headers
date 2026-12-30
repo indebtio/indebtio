@@ -1,0 +1,3 @@
+# The token that proves this domain to ChatGPT (see listings/README.md) must be plain text.
+/.well-known/openai-apps-challenge
+  Content-Type: text/plain; charset=utf-8

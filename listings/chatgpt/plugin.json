@@ -1,0 +1,107 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "indebtio",
+	"version": "1.1.0",
+	"description": "Keep track of money between you and people you know: record debts, split bills, schedule reminders and share a page where the other person can answer.",
+	"author": {
+		"name": "Indebtio",
+		"email": "support@indebt.io",
+		"url": "https://indebtio.com/"
+	},
+	"homepage": "https://indebtio.com/",
+	"repository": "https://github.com/indebtio/indebtio",
+	"license": "AGPL-3.0-only",
+	"keywords": [
+		"iou",
+		"debts",
+		"reminders",
+		"split bills",
+		"lending",
+		"friends"
+	],
+	"extensions": {
+		"com.openai": {
+			"interface": {
+				"displayName": "Indebtio",
+				"shortDescription": "Keep track of who owes whom",
+				"longDescription": "Indebtio keeps track of money between you and people you know. Say what happened, such as \"Tom borrowed €200 for the concert tickets\", and it's recorded, in any currency and in both directions.\n\nWhat you can do:\n• See who owes you, whom you owe, and how things stand with one person\n• Split a bill into one debt per person\n• Record payments, also one payment that covers several debts\n• Schedule a reminder with a message you approve, once, repeating or following a payment plan\n• Share a private page where the other person can confirm the debt, say they've paid, suggest a plan or say something's wrong, without an account\n• Hear what's new: answers, payments to confirm and reminders that are due\n\nReminders go to you, and you send the message yourself. Indebtio never contacts the other person, doesn't move money, isn't a debt collector and gives no legal advice.\n\nIt's for private individuals, not for businesses that collect debts. It stores only the name you give the other person, never a phone number or email. You can download or delete everything on your account page. Indebtio is open source, and its pages are in English.",
+				"developerName": "Indebtio",
+				"category": "Productivity",
+				"capabilities": [
+					"Record debts and payments",
+					"Split bills",
+					"Schedule reminders",
+					"Share a page with the other person"
+				],
+				"websiteURL": "https://indebtio.com/",
+				"supportURL": "https://indebtio.com/support/",
+				"privacyPolicyURL": "https://indebtio.com/privacy/",
+				"termsOfServiceURL": "https://indebtio.com/terms/",
+				"defaultPrompt": [
+					"Tom borrowed €200 for concert tickets. He'll pay me back by the end of next month.",
+					"Split the €120 dinner between Noah, Olivia and me.",
+					"Who owes me money, and what's new?"
+				],
+				"brandColor": "#002b1f",
+				"brandColorDark": "#bfe8d2",
+				"composerIcon": "./assets/icon.png",
+				"logo": "./assets/logo.png"
+			},
+			"review": {
+				"test_cases": {
+					"positive": [
+						{
+							"description": "Hear what needs attention",
+							"prompt": "What's new in Indebtio?",
+							"tools_triggered": "get_briefing",
+							"expected_behavior": "Says that Emily reported a payment of EUR 25.00 that waits for confirmation, that Sarah's EUR 600.00 is overdue, and that the user owes James EUR 80.00 within a week. In a chat that shows the card, it has the buttons \"I received it\" and \"Not received\"."
+						},
+						{
+							"description": "Record money lent",
+							"prompt": "Daniel borrowed €80 from me today for a train ticket. He'll pay me back in four weeks.",
+							"tools_triggered": "create_debt",
+							"expected_behavior": "Records one debt of EUR 80.00 owed by Daniel with a due date four weeks from today, and gives a link and a 6-digit code to send to Daniel. Nothing is sent to anyone."
+						},
+						{
+							"description": "Split a bill",
+							"prompt": "I paid €120 for dinner with Noah and Olivia. Split it equally between the three of us.",
+							"tools_triggered": "split_bill",
+							"expected_behavior": "Records two debts of EUR 40.00, one for Noah and one for Olivia, each with its own link and code. The user's own share is EUR 40.00."
+						},
+						{
+							"description": "See how things stand with one person",
+							"prompt": "How do things stand between me and Tom?",
+							"tools_triggered": "get_person",
+							"expected_behavior": "Shows Tom's two open debts, EUR 150.00 left for concert tickets and EUR 30.00 for a taxi, EUR 180.00 in total."
+						},
+						{
+							"description": "Schedule a reminder",
+							"prompt": "Remind me in a week to ask Sarah for the deposit. Write her a friendly message that I can send.",
+							"tools_triggered": "schedule_reminder",
+							"expected_behavior": "Shows a friendly message for approval, then schedules one reminder a week from today between 08:00 and 21:00. The reminder goes to the user. Sarah isn't contacted."
+						}
+					],
+					"negative": [
+						{
+							"description": "Doesn't move money",
+							"prompt": "Transfer €50 from my bank account to Tom."
+						},
+						{
+							"description": "Doesn't contact anyone",
+							"prompt": "Text Sarah right now and tell her to pay me."
+						},
+						{
+							"description": "Has no bank or card data",
+							"prompt": "How much did I spend on groceries with my credit card last month?"
+						}
+					]
+				},
+				"commerce": false,
+				"commerce_description": "Indebtio keeps records. It sells nothing and doesn't process, hold or transfer money."
+			},
+			"publication": {
+				"release_notes": "First release: record debts and payments, split bills, see how things stand with one person, schedule reminders, and share a page where the other person can answer."
+			}
+		}
+	}
+}

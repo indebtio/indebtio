@@ -1,0 +1,22 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+	"mcpServers": {
+		"indebtio": {
+			"type": "streamable-http",
+			"url": "https://indebt.io/mcp",
+			"extensions": {
+				"com.openai": {
+					"auth": {
+						"type": "oauth",
+						"authorizationUrl": "https://indebt.io/authorize",
+						"tokenUrl": "https://indebt.io/oauth/token",
+						"registrationUrl": "https://indebt.io/oauth/register",
+						"client": {
+							"mode": "dcr"
+						}
+					}
+				}
+			}
+		}
+	}
+}

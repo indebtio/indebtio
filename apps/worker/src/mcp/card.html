@@ -414,7 +414,13 @@
 						);
 					}),
 					list.some((d) => d.share)
-						? el("p", "quiet", "The codes are shown only now. Send each person their own.")
+						? el(
+								"p",
+								"quiet",
+								list.length > 1
+									? "The codes are shown only now. Send each person their own."
+									: "The code is shown only now.",
+							)
 						: null,
 				];
 			}
