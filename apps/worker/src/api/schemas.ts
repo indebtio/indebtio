@@ -50,6 +50,7 @@ export const payment = z.object({
 	exchangeRate: z.number().optional(),
 	paidOn: day,
 	note: z.string().nullable(),
+	noteFrom: z.enum(["user", "other_person"]).nullable().describe("Who wrote the note"),
 	status: z.enum(["pending", "confirmed", "rejected", "undone"]),
 	reportedAt: when,
 	decidedAt: when.nullable(),
@@ -193,6 +194,7 @@ export const results = {
 	debtDeleted: z.object({ deleted: debt }),
 	debts: z.object({
 		debts: z.array(debt.extend({ homeBalance: money.optional() })),
+		total: z.number().describe("How many match. For more than are here, ask again with offset"),
 		homeRatesFrom: day.nullable(),
 	}),
 	share: z.object({ share }),

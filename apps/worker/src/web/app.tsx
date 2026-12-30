@@ -58,7 +58,7 @@ import {
 } from "./pages.tsx";
 import { balanceMinor } from "../core/debts.ts";
 import { DomainError } from "../core/errors.ts";
-import { mayGetAccess } from "../core/limits.ts";
+import { mayGetAccess, maySignUp, network } from "../core/limits.ts";
 import { exportCsv, exportJson } from "../core/export.ts";
 import { formatMoney } from "../core/money.ts";
 import {
@@ -114,10 +114,13 @@ app.use(async (c, next) => {
 	await next();
 });
 
+const clientIp = (c: Ctx) => c.req.header("CF-Connecting-IP") ?? "local";
+
+const TOO_MANY_SIGN_UPS = "No more new accounts can be made from here today. Try again tomorrow.";
+
 // Brute-force protection on every sign-in endpoint, keyed by client IP.
 app.use("/auth/*", async (c, next) => {
-	const ip = c.req.header("CF-Connecting-IP") ?? "local";
-	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: ip });
+	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: network(clientIp(c)) });
 	if (!success) return c.text("Too many attempts. Wait a minute and try again.", 429);
 	await next();
 });
@@ -358,9 +361,20 @@ app.post("/account/delete", async (c) => {
 	return c.html(<AccountDeletedPage />);
 });
 
+async function allGrants(oauth: OAuthHelpers, userId: string) {
+	const grants = [];
+	let cursor: string | undefined;
+	do {
+		const page = await oauth.listUserGrants(userId, { limit: 100, cursor });
+		grants.push(...page.items);
+		cursor = page.cursor;
+	} while (cursor);
+	return grants;
+}
+
 /** The assistants a user connected, newest first. One may appear twice, from two devices. */
 async function connectedAssistants(oauth: OAuthHelpers, userId: string): Promise<Assistant[]> {
-	const { items } = await oauth.listUserGrants(userId, { limit: 20 });
+	const items = await allGrants(oauth, userId);
 	const names = new Map<string, Promise<string>>();
 	const nameOf = async (clientId: string) => {
 		try {
@@ -437,8 +451,7 @@ app.post("/account/google/remove", async (c) => {
 });
 
 async function revokeAllGrants(oauth: OAuthHelpers, userId: string): Promise<void> {
-	const { items } = await oauth.listUserGrants(userId, { limit: 20 });
-	for (const grant of items) await oauth.revokeGrant(grant.id, userId);
+	for (const grant of await allGrants(oauth, userId)) await oauth.revokeGrant(grant.id, userId);
 }
 
 app.post("/auth/logout", async (c) => {
@@ -458,6 +471,10 @@ app.post("/auth/passkey/register/options", async (c) => {
 	const body = await c.req.json<{ displayName?: string; next?: string }>();
 	const displayName = body.displayName?.trim().slice(0, 60);
 	if (!displayName) return c.json({ error: "Enter your first name." }, 400);
+	// Before the browser makes a passkey that would belong to no account.
+	if (!(await maySignUp(c.env, clientIp(c), { count: false }))) {
+		return c.json({ error: TOO_MANY_SIGN_UPS }, 429);
+	}
 	const userId = randomId();
 	const options = await registrationOptions(c.env, { webauthnId: userId, name: displayName });
 	await setFlow<RegisterFlow>(c, "register", {
@@ -478,6 +495,7 @@ app.post("/auth/passkey/register/verify", async (c) => {
 		flow.challenge,
 	);
 	if (!verified) return c.json({ error: "The passkey could not be verified." }, 400);
+	if (!(await maySignUp(c.env, clientIp(c)))) return c.json({ error: TOO_MANY_SIGN_UPS }, 429);
 	const user = await createUser(c.env.DB, flow.displayName, flow.userId);
 	await addPasskey(c.env.DB, user.id, verified.credential, verified.label);
 	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
@@ -646,6 +664,9 @@ app.post("/auth/google/create", async (c) => {
 		await startSession(c, existing);
 		logSecurity("signed_in", { userId: existing, method: "google" });
 		return c.redirect(flow.next, 303);
+	}
+	if (!(await maySignUp(c.env, clientIp(c)))) {
+		return c.html(<ErrorPage message={TOO_MANY_SIGN_UPS} />, 429);
 	}
 	const user = await createUser(c.env.DB, name);
 	await addGoogle(c.env.DB, user.id, flow.sub);

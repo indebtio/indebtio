@@ -266,6 +266,7 @@ export interface ListDebtsInput {
 	currency?: string;
 }
 
+/** Every debt that matches: totals and name lookups are wrong if some are left out. */
 export async function listDebts(
 	db: D1Database,
 	userId: string,
@@ -290,7 +291,7 @@ export async function listDebts(
 	}
 	const { results } = await db
 		.prepare(
-			`${WITH_BALANCE} WHERE ${where.join(" AND ")} ORDER BY d.due_on IS NULL, d.due_on, d.created_at LIMIT 200`,
+			`${WITH_BALANCE} WHERE ${where.join(" AND ")} ORDER BY d.due_on IS NULL, d.due_on, d.created_at, d.id`,
 		)
 		.bind(...values)
 		.all<DebtWithBalance>();

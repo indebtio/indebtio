@@ -51,6 +51,11 @@ export function paymentView(payment: PaymentRow, debtCurrency?: string) {
 		exchangeRate: converted && payment.fx_rate ? payment.fx_rate : undefined,
 		paidOn: payment.paid_on,
 		note: payment.note,
+		noteFrom: !payment.note
+			? null
+			: payment.reported_by === "debtor"
+				? ("other_person" as const)
+				: ("user" as const),
 		status: payment.undone_at ? ("undone" as const) : payment.status,
 		reportedAt: payment.created_at,
 		decidedAt: payment.decided_at,

@@ -89,6 +89,8 @@ export type Briefing = {
 		/** YYYY-MM-DD */
 		paidOn: string;
 		note: string | null;
+		/** Who wrote the note */
+		noteFrom: "user" | "other_person" | null;
 		status: "pending" | "confirmed" | "rejected" | "undone";
 		/** ISO 8601 date and time, UTC */
 		reportedAt: string;
@@ -203,6 +205,8 @@ export type DebtDetail = {
 		/** YYYY-MM-DD */
 		paidOn: string;
 		note: string | null;
+		/** Who wrote the note */
+		noteFrom: "user" | "other_person" | null;
 		status: "pending" | "confirmed" | "rejected" | "undone";
 		/** ISO 8601 date and time, UTC */
 		reportedAt: string;
@@ -421,6 +425,8 @@ export type Debts = {
 			currency: string;
 		};
 	}>;
+	/** How many match. For more than are here, ask again with offset */
+	total: number;
 	homeRatesFrom: string | null;
 };
 
@@ -451,6 +457,8 @@ export type Payment = {
 		/** YYYY-MM-DD */
 		paidOn: string;
 		note: string | null;
+		/** Who wrote the note */
+		noteFrom: "user" | "other_person" | null;
 		status: "pending" | "confirmed" | "rejected" | "undone";
 		/** ISO 8601 date and time, UTC */
 		reportedAt: string;
@@ -568,6 +576,8 @@ export type ListDebtsInput = {
 	counterpartyName?: string;
 	/** ISO 4217 code, e.g. EUR, USD, GBP */
 	currency?: string;
+	/** How many to skip; default 0 */
+	offset?: number;
 };
 
 export type CreateDebtInput = {
@@ -781,7 +791,7 @@ export const operations = {
 		path: "/debts",
 		summary: "List debts (open ones by default)",
 		required: [],
-		fields: { status: "string", direction: "string", counterpartyName: "string", currency: "string" },
+		fields: { status: "string", direction: "string", counterpartyName: "string", currency: "string", offset: "number" },
 	},
 	createDebt: {
 		method: "POST",

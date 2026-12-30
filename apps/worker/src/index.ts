@@ -13,6 +13,9 @@ import { app } from "./web/app.tsx";
 
 const publicUrl = new URL(env.PUBLIC_URL);
 
+/** Seconds an assistant can go unused before it has to be connected again. */
+const UNUSED_FOR = 90 * 24 * 60 * 60;
+
 const mcpHandler = createMcpHandler(createServer, {
 	route: "/mcp",
 	allowedHostnames: [publicUrl.hostname],
@@ -26,11 +29,22 @@ const mcpHandler = createMcpHandler(createServer, {
 const provider = new OAuthProvider<Env>({
 	apiRoute: "/mcp",
 	apiHandler: {
-		fetch(request: Request, env: Env, ctx: ExecutionContext) {
+		async fetch(request: Request, env: Env, ctx: ExecutionContext) {
 			// The provider has verified the token; it adds `auth` and `props` to ctx.
-			const { auth } = ctx as unknown as OAuthResourceContext<AuthProps>;
+			const { auth, props } = ctx as unknown as OAuthResourceContext<AuthProps>;
 			// Every MCP request needs "read"; write tools check "write" themselves.
 			if (!auth.scope.includes("read")) return insufficientScope(auth, ["read"]);
+			const { success } = await env.MCP_RATE_LIMIT.limit({ key: props.userId });
+			if (!success) {
+				return Response.json(
+					{
+						jsonrpc: "2.0",
+						id: null,
+						error: { code: -32000, message: "Too many requests. Wait a minute, then try again." },
+					},
+					{ status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } },
+				);
+			}
 			return mcpHandler(request, env, ctx);
 		},
 	},
@@ -55,6 +69,9 @@ const provider = new OAuthProvider<Env>({
 	// Each renewal costs two of KV's free daily writes (src/core/limits.ts). Disconnecting
 	// an assistant still ends its access right away.
 	accessTokenTTL: 8 * 60 * 60,
+	// An assistant stays connected for as long as it's used, and is forgotten after 90 days without.
+	refreshTokenTTL: UNUSED_FOR,
+	refreshTokenIdleTTL: UNUSED_FOR,
 	resourceMetadata: { resource: new URL("/mcp", publicUrl).toString() },
 });
 

@@ -65,7 +65,7 @@ export function registerDataTools(server: McpServer): void {
 			annotations: CHANGES,
 		},
 		async ({ confirm, ...ref }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const debt = await findDebt(env.DB, user.id, ref, { includeClosed: true });
 			if (!confirm) {

@@ -131,7 +131,7 @@ async function main() {
 	}
 	const client = new Indebtio({ apiKey, baseUrl: process.env.INDEBTIO_URL });
 	if (command === "debts list" && !json) {
-		const { debts } = await client.listDebts(input);
+		const { debts, total } = await client.listDebts(input);
 		if (!debts.length) return console.log("No debts.");
 		const rows = debts.map((d) => [
 			clean(d.counterpartyName),
@@ -141,7 +141,10 @@ async function main() {
 			d.status,
 			d.id,
 		]);
-		return console.log(table([["NAME", "", "LEFT", "DUE", "STATUS", "ID"], ...rows]));
+		console.log(table([["NAME", "", "LEFT", "DUE", "STATUS", "ID"], ...rows]));
+		const next = Number(input.offset ?? 0) + debts.length;
+		if (next < total) console.log(`${total - next} more: add --offset ${next}`);
+		return;
 	}
 	console.log(JSON.stringify(await client.request(COMMANDS[command]![0], input), null, 2));
 }
