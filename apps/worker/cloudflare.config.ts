@@ -80,6 +80,11 @@ export default defineConfig(({ mode }) => {
 					namespace: "1003",
 					simple: { limit: 60, period: 60 },
 				}),
+				// Requests from assistants (per user, all their assistants together).
+				MCP_RATE_LIMIT: bindings.rateLimit({
+					namespace: "1004",
+					simple: { limit: 120, period: 60 },
+				}),
 				// How fast one account can record debts, each with a page to share (per user).
 				DEBT_RATE_LIMIT: bindings.rateLimit({
 					namespace: "1002",

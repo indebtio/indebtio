@@ -299,6 +299,17 @@
 							"maxLength": 3,
 							"description": "ISO 4217 code, e.g. EUR, USD, GBP"
 						}
+					},
+					{
+						"name": "offset",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"description": "How many to skip; default 0",
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 9007199254740991
+						}
 					}
 				],
 				"responses": {
@@ -2697,6 +2708,21 @@
 										"null"
 									]
 								},
+								"noteFrom": {
+									"anyOf": [
+										{
+											"type": "string",
+											"enum": [
+												"user",
+												"other_person"
+											]
+										},
+										{
+											"type": "null"
+										}
+									],
+									"description": "Who wrote the note"
+								},
 								"status": {
 									"type": "string",
 									"enum": [
@@ -2745,6 +2771,7 @@
 								"amount",
 								"paidOn",
 								"note",
+								"noteFrom",
 								"status",
 								"reportedAt",
 								"decidedAt",
@@ -3232,6 +3259,21 @@
 										"null"
 									]
 								},
+								"noteFrom": {
+									"anyOf": [
+										{
+											"type": "string",
+											"enum": [
+												"user",
+												"other_person"
+											]
+										},
+										{
+											"type": "null"
+										}
+									],
+									"description": "Who wrote the note"
+								},
 								"status": {
 									"type": "string",
 									"enum": [
@@ -3274,6 +3316,7 @@
 								"amount",
 								"paidOn",
 								"note",
+								"noteFrom",
 								"status",
 								"reportedAt",
 								"decidedAt",
@@ -4217,6 +4260,10 @@
 							"additionalProperties": false
 						}
 					},
+					"total": {
+						"type": "number",
+						"description": "How many match. For more than are here, ask again with offset"
+					},
 					"homeRatesFrom": {
 						"anyOf": [
 							{
@@ -4231,6 +4278,7 @@
 				},
 				"required": [
 					"debts",
+					"total",
 					"homeRatesFrom"
 				],
 				"additionalProperties": false
@@ -4328,6 +4376,21 @@
 									"null"
 								]
 							},
+							"noteFrom": {
+								"anyOf": [
+									{
+										"type": "string",
+										"enum": [
+											"user",
+											"other_person"
+										]
+									},
+									{
+										"type": "null"
+									}
+								],
+								"description": "Who wrote the note"
+							},
 							"status": {
 								"type": "string",
 								"enum": [
@@ -4370,6 +4433,7 @@
 							"amount",
 							"paidOn",
 							"note",
+							"noteFrom",
 							"status",
 							"reportedAt",
 							"decidedAt",

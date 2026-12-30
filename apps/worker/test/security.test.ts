@@ -6,10 +6,13 @@ import { checkCode, findAccess } from "../src/core/access.ts";
 import { createDebt, updateDebt } from "../src/core/debts.ts";
 import {
 	ACCESS_PER_USER,
+	CHANGES_PER_DAY,
 	cleanUp,
 	mayRegister,
+	maySignUp,
 	network,
 	REGISTRATIONS_PER_DAY,
+	SIGN_UPS_PER_IP,
 } from "../src/core/limits.ts";
 import { countSubscriptions, MAX_DEVICES, saveSubscription } from "../src/core/push.ts";
 import { groupDue, MAX_PUSHES, runDueReminders } from "../src/core/reminders.ts";
@@ -18,7 +21,15 @@ import { deleteDebt, runRetention } from "../src/core/retention.ts";
 import { acknowledge, proposePlan, replyToDebtor, reportAbuse } from "../src/core/thread.ts";
 import { base64url } from "../src/crypto.ts";
 import { addPasskey, createUser, listPasskeys, regenerateRecoveryCodes } from "../src/db/users.ts";
-import { authorize, BASE, Browser, callTool, connectSession, exchange } from "./helpers.ts";
+import {
+	authorize,
+	BASE,
+	Browser,
+	callTool,
+	connectSession,
+	exchange,
+	toolError,
+} from "./helpers.ts";
 
 const form = (body: Record<string, string>) => ({
 	method: "POST",
@@ -231,6 +242,12 @@ it("limits how often a user's assistants can renew access in a day", async () =>
 		access_token: string;
 		refresh_token: string;
 	};
+	// Using it keeps it connected: the 90 days count from the last renewal.
+	const { items } = await env.OAUTH_KV.list({ prefix: `grant:${userId}:` }).then(async (l) => ({
+		items: await Promise.all(l.keys.map((k) => env.OAUTH_KV.get<any>(k.name, "json"))),
+	}));
+	const latest = Math.max(...items.map((g) => g.expiresAt));
+	expect(Math.round((latest - Date.now() / 1000) / 86_400)).toBe(90);
 	await set(ACCESS_PER_USER);
 	const refused = await renew(next);
 	expect(refused.status).toBe(429);
@@ -409,4 +426,51 @@ it("takes no more reminders and notices per run than it can send", async () => {
 	}
 	expect(new Set(told).size).toBe(8);
 	expect(told).toHaveLength(8);
+});
+
+it("limits new accounts, changes and requests, so nobody can use up the free tier", async () => {
+	const ip = "10.8.0.1";
+	for (let i = 0; i < SIGN_UPS_PER_IP; i++) expect(await maySignUp(env, ip)).toBe(true);
+	expect(await maySignUp(env, ip, { count: false })).toBe(false);
+	expect(await maySignUp(env, ip)).toBe(false);
+	expect(await maySignUp(env, "10.8.0.2", { count: false })).toBe(true);
+	const browser = new Browser();
+	browser.ip = ip;
+	const refused = await browser.json("/auth/passkey/register/options", { displayName: "Tom" });
+	expect(refused.status).toBe(429);
+
+	const { token, userId } = await connectSession("Maja", ["read", "write"]);
+	await callTool(token, "update_account", { displayName: "Maja B" });
+	await env.DB.prepare("UPDATE daily_counts SET n = ? WHERE name = ?")
+		.bind(CHANGES_PER_DAY, `change:${userId}`)
+		.run();
+	const message = await toolError(token, "update_account", { displayName: "Maja C" });
+	expect(message).toContain("changes today");
+	expect((await callTool(token, "get_account")).displayName).toBe("Maja B");
+
+	let status = 200;
+	// The count starts over on the minute, so a run that crosses one gets up to 120 more.
+	for (let i = 0; i < 245 && status !== 429; i++) {
+		const response = await exports.default.fetch(
+			new Request(`${BASE}/mcp`, {
+				method: "POST",
+				headers: { Host: "localhost:5173", Authorization: `Bearer ${token}` },
+			}),
+		);
+		status = response.status;
+	}
+	expect(status).toBe(429);
+});
+
+it("shows and ends every connected assistant, also past the first page", async () => {
+	const { browser, clientId, userId } = await connectSession("Maja", ["read"]);
+	const [key] = (await env.OAUTH_KV.list({ prefix: `grant:${userId}:` })).keys;
+	const grant = await env.OAUTH_KV.get<{ id: string }>(key!.name, "json");
+	for (let i = 0; i < 104; i++) {
+		const id = `copy${i}`;
+		await env.OAUTH_KV.put(`grant:${userId}:${id}`, JSON.stringify({ ...grant, id }));
+	}
+	const page = await (await browser.fetch("/account")).text();
+	expect(page.match(/name="grantId"/g)).toHaveLength(105);
+	expect(clientId).toBeTruthy();
 });

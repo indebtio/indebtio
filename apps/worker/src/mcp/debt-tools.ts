@@ -84,6 +84,9 @@ const confirmDuplicate = z
 const SHARE_NOTE =
 	"The link and code are shown only now. The code lets the other person answer on the page; it can go in the same message or separately. If they're lost, use regenerate_access.";
 
+/** The most debts in one list_debts result. */
+const PAGE = 200;
+
 export function registerDebtTools(server: McpServer): void {
 	const db = () => env.DB;
 	const find = async (userId: string, ref: DebtRef, includeClosed = false) =>
@@ -120,7 +123,7 @@ export function registerDebtTools(server: McpServer): void {
 			annotations: ADDS,
 		},
 		async (input, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const { success } = await env.DEBT_RATE_LIMIT.limit({ key: user.id });
 			if (!success) {
@@ -144,19 +147,21 @@ export function registerDebtTools(server: McpServer): void {
 		"list_debts",
 		{
 			title: "List debts",
-			description:
-				"Lists the user's debts with what's been paid and the balance (homeBalance is an estimate in the user's home currency, when it differs). Defaults to open debts in both directions. Filter by status, direction, the other person's name or currency.",
+			description: `Lists the user's debts with what's been paid and the balance (homeBalance is an estimate in the user's home currency, when it differs). Defaults to open debts in both directions. Filter by status, direction, the other person's name or currency. Returns up to ${PAGE} at a time: total says how many match, and offset continues from there.`,
 			inputSchema: z.object({
 				status: z.enum(["open", "closed", "all"]).optional(),
 				direction: direction.optional(),
 				counterpartyName: z.string().max(60).optional().describe("Matches part of the name"),
 				currency: currency.optional(),
+				// A number in a tool call, text in the REST API's query.
+				offset: z.coerce.number().int().min(0).optional().describe("How many to skip; default 0"),
 			}),
 			annotations: READS,
 		},
-		async (input) => {
+		async ({ offset = 0, ...filter }) => {
 			const user = await currentUser();
-			const debts = await listDebts(db(), user.id, input);
+			const all = await listDebts(db(), user.id, filter);
+			const debts = all.slice(offset, offset + PAGE);
 			const home = await homeConverter(db(), user, debts);
 			return result(
 				{
@@ -164,6 +169,7 @@ export function registerDebtTools(server: McpServer): void {
 						...debtView(d, user.timezone),
 						homeBalance: home.view(balanceMinor(d), d.currency),
 					})),
+					total: all.length,
 					homeRatesFrom: home.ratesFrom,
 				},
 				user,
@@ -218,7 +224,7 @@ export function registerDebtTools(server: McpServer): void {
 			annotations: CHANGES,
 		},
 		async ({ debtId, person, direction, rename, ...input }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const debt = await find(user.id, { debtId, person, direction });
 			const updated = await updateDebt(db(), user, debt.id, {
@@ -244,7 +250,7 @@ export function registerDebtTools(server: McpServer): void {
 			annotations: CHANGES,
 		},
 		async ({ outcome, reason, ...ref }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const debt = await find(user.id, ref);
 			const closed = await closeDebt(db(), user.id, debt.id, outcome, reason);
@@ -264,7 +270,7 @@ export function registerDebtTools(server: McpServer): void {
 			annotations: CHANGES,
 		},
 		async (ref, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const debt = await find(user.id, ref);
 			const access = await regenerateAccess(db(), user.id, debt.id, links());
@@ -301,7 +307,7 @@ export function registerDebtTools(server: McpServer): void {
 			annotations: ADDS,
 		},
 		async ({ debtId, person, direction, ...input }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const found = await find(user.id, { debtId, person, direction });
 			const { payment, debt, repeated } = await recordPayment(db(), user, found.id, input);
@@ -330,7 +336,7 @@ export function registerDebtTools(server: McpServer): void {
 			annotations: CHANGES,
 		},
 		async ({ paymentId, decision, reason, ...ref }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			let id = paymentId;
 			if (!id) {
@@ -370,7 +376,7 @@ export function registerDebtTools(server: McpServer): void {
 			annotations: CHANGES,
 		},
 		async ({ paymentId, reason, ...ref }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			let id = paymentId;
 			if (!id) {
@@ -431,7 +437,7 @@ export function registerDebtTools(server: McpServer): void {
 			annotations: CHANGES,
 		},
 		async ({ debtId, person, direction, ...input }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const found = await find(user.id, { debtId, person, direction: direction ?? "owed_to_me" });
 			const debt = await replyToDebtor(db(), user.id, found.id, input);

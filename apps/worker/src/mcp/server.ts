@@ -122,7 +122,7 @@ export function registerTools(server: McpServer): void {
 			annotations: { ...CHANGES, idempotentHint: true },
 		},
 		async (input, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			if (input.retentionMonths) await setRetention(env.DB, userId(), input.retentionMonths);
 			const user = await updateUser(env.DB, userId(), {
 				display_name: input.displayName,

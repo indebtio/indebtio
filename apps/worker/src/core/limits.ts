@@ -1,9 +1,11 @@
 /**
- * Daily limits on what writes to KV: assistants registering themselves
+ * Daily limits, so one person or a looping script can't use up the free tier for
+ * everyone. First what writes to KV: assistants registering themselves
  * (/oauth/register, where nobody is signed in), connecting and renewing their
  * access. KV's free tier allows about 1,000 writes a day. Without limits anyone
  * could use those up, and no assistant could renew its access.
- * Answers on debt pages are limited too, for the database's own daily writes.
+ * New accounts, changes and answers on debt pages are limited too, for the
+ * database's own daily writes (100,000 rows).
  */
 import { sha256Hex } from "../crypto.ts";
 
@@ -35,6 +37,15 @@ async function countToday(
 	return row !== null;
 }
 
+/** Whether today's limit still has room, without counting anything. */
+async function hasRoom(db: D1Database, day: string, name: string, limit: number): Promise<boolean> {
+	const row = await db
+		.prepare("SELECT n FROM daily_counts WHERE day = ? AND name = ?")
+		.bind(day, name)
+		.first<{ n: number }>();
+	return (row?.n ?? 0) < limit;
+}
+
 /** One IPv6 customer has a whole /64, so those count together. */
 export function network(ip: string): string {
 	if (!ip.includes(":")) return ip;
@@ -45,16 +56,49 @@ export function network(ip: string): string {
 	return [...start, ...Array<string>(Math.max(0, zeros)).fill("0"), ...end].slice(0, 4).join(":");
 }
 
+/** Only a keyed hash that changes every day: the address itself isn't stored. */
+const dailyHash = (env: Env, purpose: string, day: string, ip: string) =>
+	sha256Hex(`${env.SESSION_SECRET}:${purpose}:${day}:${network(ip)}`);
+
 export async function mayRegister(env: Env, ip: string, now = new Date()): Promise<boolean> {
-	const { success } = await env.AUTH_RATE_LIMIT.limit({ key: `register:${ip}` });
+	const { success } = await env.AUTH_RATE_LIMIT.limit({ key: `register:${network(ip)}` });
 	if (!success) return false;
 	const day = now.toISOString().slice(0, 10);
-	// Only a keyed hash that changes every day: the address itself isn't stored.
-	const who = await sha256Hex(`${env.SESSION_SECRET}:register:${day}:${network(ip)}`);
+	const who = await dailyHash(env, "register", day, ip);
 	return (
 		(await countToday(env.DB, day, `register:${who}`, REGISTRATIONS_PER_IP)) &&
 		(await countToday(env.DB, day, "register", REGISTRATIONS_PER_DAY))
 	);
+}
+
+/** New accounts from one network a day. A family or an office shares an address. */
+export const SIGN_UPS_PER_IP = 20;
+/** New accounts a day in all. Each is about 60 written rows, so this is under a third of the limit. */
+export const SIGN_UPS_PER_DAY = 500;
+
+/**
+ * Whether one more account can be made today. `count: false` only looks, for the
+ * step before the browser makes a passkey: asking costs nothing, so it mustn't count.
+ */
+export async function maySignUp(
+	env: Env,
+	ip: string,
+	{ count = true, now = new Date() } = {},
+): Promise<boolean> {
+	const day = now.toISOString().slice(0, 10);
+	const who = await dailyHash(env, "sign-up", day, ip);
+	const check = count ? countToday : hasRoom;
+	return (
+		(await check(env.DB, day, `sign-up:${who}`, SIGN_UPS_PER_IP)) &&
+		(await check(env.DB, day, "sign-up", SIGN_UPS_PER_DAY))
+	);
+}
+
+/** Changes one user can make a day, through assistants and the REST API together. */
+export const CHANGES_PER_DAY = 500;
+
+export function mayChange(db: D1Database, userId: string, now = new Date()): Promise<boolean> {
+	return countToday(db, now.toISOString().slice(0, 10), `change:${userId}`, CHANGES_PER_DAY);
 }
 
 /** Whether this user's assistants may get or renew access once more today. */

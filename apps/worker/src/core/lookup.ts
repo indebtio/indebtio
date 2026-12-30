@@ -15,6 +15,9 @@ export interface DebtRef {
 	direction?: Direction;
 }
 
+/** The most names listed when none matches. */
+const MAX_NAMES = 50;
+
 /** One line per debt, enough for the user to tell them apart. */
 export function describeDebt(debt: DebtWithBalance): string {
 	const who =
@@ -34,12 +37,13 @@ function matches(debts: DebtWithBalance[], person: string): DebtWithBalance[] {
 	const wanted = normalizeName(person);
 	const exact = debts.filter((d) => normalizeName(d.counterparty_name) === wanted);
 	if (exact.length) return exact;
-	// "Tom" finds "Tom Walsh"; "Walsh" finds it too.
-	return debts.filter((d) =>
-		normalizeName(d.counterparty_name)
-			.split(" ")
-			.some((word) => word.startsWith(wanted) || wanted.split(" ").includes(word)),
-	);
+	// "Tom" and "Walsh" both find "Tom Walsh". Every word has to be in the name: with only
+	// Tom Smith on file, a payment by "Tom Walsh" must not land on Tom Smith's debt.
+	const words = wanted.split(" ");
+	return debts.filter((d) => {
+		const name = normalizeName(d.counterparty_name).split(" ");
+		return words.every((word) => name.includes(word));
+	});
 }
 
 /**
@@ -69,7 +73,7 @@ export async function findDebt(
 		throw new DomainError(
 			`There's no open debt with "${person}".` +
 				(names.length
-					? ` Open debts are with: ${names.join(", ")}. If one of these is who the user means, call again with that name; otherwise check with the user.`
+					? ` Open debts are with: ${names.slice(0, MAX_NAMES).join(", ")}${names.length > MAX_NAMES ? ` and ${names.length - MAX_NAMES} more (see list_debts)` : ""}. If one of these is who the user means, call again with that name; otherwise check with the user.`
 					: " The user has no open debts."),
 		);
 	}
