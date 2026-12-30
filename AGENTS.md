@@ -4,7 +4,7 @@ How this repository works, for coding agents and for people.
 
 ## What Indebtio is
 
-A free, open-source (AGPL-3.0) debt tracker whose main interface is the user's own AI assistant, connected over MCP. It records debts, schedules reminders that the creditor sends themselves, and gives each debtor an account-free web page. It is **not** a debt collector. The product spec: https://claude.ai/artifact/WMStJg2N4j8nUisBFsNF8Q
+A free, open-source (AGPL-3.0) debt tracker whose main interface is the user's own AI assistant, connected over MCP. It records debts, schedules reminders that the creditor sends themselves, and gives each debtor an account-free web page. It is **not** a debt collector. Product facts are in `PRODUCT.md`.
 
 Non-negotiable product rules that shape code decisions:
 - **Free to run:** no feature may add a per-user or per-message cost (no SMS, paid email, server-side LLM calls or payment processing). Stay within Cloudflare's free tier.
