@@ -120,7 +120,7 @@ export function registerReminderTools(server: McpServer): void {
 			annotations: ADDS,
 		},
 		async ({ debtId, person, ...input }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const debt = await findDebt(db(), user.id, { debtId, person });
 			const reminder = await scheduleReminder(db(), user, debt, input);
@@ -183,7 +183,7 @@ export function registerReminderTools(server: McpServer): void {
 			annotations: CHANGES,
 		},
 		async ({ reminderId, debtId, person, ...input }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const reminder = await reminderFor(user.id, { reminderId, debtId, person });
 			const updated = await updateReminder(db(), user, reminder, input);
@@ -204,7 +204,7 @@ export function registerReminderTools(server: McpServer): void {
 			annotations: { ...ADDS, idempotentHint: true },
 		},
 		async ({ nudgeId, ...ref }, context: ToolContext) => {
-			requireWrite(context);
+			await requireWrite(context);
 			const user = await currentUser();
 			const debtId = nudgeId ? undefined : (await findDebt(db(), user.id, ref)).id;
 			const nudge = await markNudgeSent(db(), user.id, { nudgeId, debtId });

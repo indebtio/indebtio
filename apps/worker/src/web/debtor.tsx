@@ -23,7 +23,7 @@ import {
 } from "../core/debts.ts";
 import { DomainError } from "../core/errors.ts";
 import type { EventRow } from "../core/events.ts";
-import { mayAnswer } from "../core/limits.ts";
+import { mayAnswer, network } from "../core/limits.ts";
 import { formatMoney } from "../core/money.ts";
 import { notifyUser, pushConfig, type PushMessage } from "../core/push.ts";
 import { deliverWebhooks } from "../core/webhooks.ts";
@@ -155,7 +155,7 @@ debtor.get("/:token", async (c) => {
 
 debtor.post("/:token/code", async (c) => {
 	const ip = c.req.header("CF-Connecting-IP") ?? "local";
-	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: `code:${ip}` });
+	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: `code:${network(ip)}` });
 	const loaded = await load(c);
 	if (!loaded) return notFoundPage(c);
 	if (!success) {

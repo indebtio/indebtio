@@ -1,0 +1,5 @@
+Contact: https://github.com/indebtio/indebtio/security/advisories/new
+Contact: mailto:support@indebt.io
+Expires: 2027-12-30T00:00:00.000Z
+Preferred-Languages: en
+Policy: https://github.com/indebtio/indebtio/blob/main/SECURITY.md

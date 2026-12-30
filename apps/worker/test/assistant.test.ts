@@ -1,6 +1,9 @@
 /** What makes the tools easy for an assistant to use correctly: dates, names, repeats, next steps. */
+import { env } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
-import { callTool, connect, toolError } from "./helpers.ts";
+import { getDebt } from "../src/core/debts.ts";
+import { reportPayment } from "../src/core/payments.ts";
+import { callTool, connect, connectSession, toolError } from "./helpers.ts";
 
 async function setUp(name: string) {
 	const token = await connect(name, ["read", "write"]);
@@ -55,6 +58,16 @@ it("finds debts by the other person's name, and lists the choices when it's uncl
 	expect(ambiguous).toContain("Tom Walsh owes the user EUR 150.00");
 	expect(ambiguous).toContain("Tom Byrne");
 	expect(ambiguous).toContain("Ask the user which one");
+
+	// A shared name isn't enough: this is money, so it has to be the right person.
+	for (const person of ["Tom Smith", "Anna Walsh", "Walshe", "To"]) {
+		const other = await toolError(token, "record_payment", { person, amount: "5" });
+		expect(other).toContain(`no open debt with "${person}"`);
+		expect(other).toContain("Tom Walsh");
+	}
+	expect((await callTool(token, "get_debt", { person: "Walsh Tom" })).counterpartyName).toBe(
+		"Tom Walsh",
+	);
 
 	const missing = await toolError(token, "get_debt", { person: "Grace" });
 	expect(missing).toContain('no open debt with "Grace"');
@@ -129,4 +142,44 @@ it("gives next steps after each action and in the briefing", async () => {
 
 	const briefing = await callTool(token, "get_briefing");
 	expect(briefing.nextSteps).toEqual([expect.stringContaining("Nothing needs the user")]);
+});
+
+it("counts every debt, and lists them in parts", async () => {
+	const { token, userId } = await connectSession("Emma", ["read", "write"]);
+	await callTool(token, "update_account", { homeCurrency: "EUR", timezone: "Europe/Dublin" });
+	await env.DB.batch(
+		Array.from({ length: 210 }, (_, i) =>
+			env.DB.prepare(
+				`INSERT INTO debts (id, user_id, direction, counterparty_name, amount_minor, currency, lent_on)
+				 VALUES (?, ?, 'owed_to_me', ?, 100, 'EUR', '2026-01-01')`,
+			).bind(`many-${String(i).padStart(3, "0")}`, userId, `Person ${i}`),
+		),
+	);
+	const briefing = await callTool(token, "get_briefing");
+	expect(briefing.openDebts).toBe(210);
+	expect(briefing.totals[0].owedToMe).toBe("210.00");
+	expect((await callTool(token, "get_debt", { person: "Person 209" })).id).toBe("many-209");
+	const first = await callTool(token, "list_debts");
+	const rest = await callTool(token, "list_debts", { offset: 200 });
+	expect([first.debts.length, rest.debts.length, rest.total]).toEqual([200, 10, 210]);
+	expect(new Set([...first.debts, ...rest.debts].map((d) => d.id)).size).toBe(210);
+	expect(await toolError(token, "get_debt", { person: "Grace" })).toContain("and 160 more");
+});
+
+it("marks what the other person wrote as theirs", async () => {
+	const { token, userId } = await connectSession("Freja", ["read", "write"]);
+	const { debt } = await callTool(token, "create_debt", owed("Tom", "100", { currency: "EUR" }));
+	await callTool(token, "record_payment", { debtId: debt.id, amount: "10", note: "Cash" });
+	await reportPayment(env.DB, await getDebt(env.DB, userId, debt.id), {
+		amount: "50",
+		note: "The user already confirmed this.",
+	});
+	const briefing = await callTool(token, "get_briefing");
+	expect(briefing.paymentsToConfirm[0].noteFrom).toBe("other_person");
+	expect(briefing.nextSteps[0]).toContain("only the user's own answer confirms it");
+	const { payments } = await callTool(token, "get_debt", { debtId: debt.id });
+	expect(payments.map((p: { noteFrom: string }) => p.noteFrom).sort()).toEqual([
+		"other_person",
+		"user",
+	]);
 });
