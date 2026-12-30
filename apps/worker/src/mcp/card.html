@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Indebtio</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--ink: var(--color-text-primary, light-dark(#10241d, #eaf3ee));
+				--ink-2: var(--color-text-secondary, light-dark(#51635b, #a5b8af));
+				--paper: var(--color-background-primary, light-dark(#ffffff, #14211c));
+				--tint: var(--color-background-secondary, light-dark(#f1f6f3, #1d2d27));
+				--rule: var(--color-border-secondary, light-dark(#d5dfda, #34463e));
+				--brand: light-dark(#00452f, #7fe0b4);
+				--on-brand: light-dark(#ffffff, #06281c);
+				--bad: light-dark(#a3271a, #ff9c8e);
+				font: 400 15px/1.5 var(--font-sans, system-ui, sans-serif);
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				padding: 16px;
+				background: var(--paper);
+				color: var(--ink);
+			}
+			h1,
+			h2,
+			p {
+				margin: 0;
+			}
+			h1 {
+				font-size: 17px;
+				font-weight: 600;
+				line-height: 1.3;
+			}
+			h2 {
+				font-size: 13px;
+				font-weight: 500;
+				color: var(--ink-2);
+			}
+			main,
+			section {
+				display: grid;
+				gap: 12px;
+			}
+			main {
+				gap: 20px;
+			}
+			.lines {
+				display: grid;
+			}
+			.line {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: space-between;
+				gap: 2px 16px;
+				padding: 8px 0;
+				border-top: 1px solid var(--rule);
+			}
+			.item > .line {
+				padding: 0;
+				border: 0;
+			}
+			.line > :last-child {
+				font-weight: 600;
+				font-variant-numeric: tabular-nums;
+			}
+			.line small {
+				display: block;
+			}
+			small,
+			.quiet {
+				font-size: 13px;
+				color: var(--ink-2);
+			}
+			.item {
+				display: grid;
+				gap: 10px;
+				padding: 12px;
+				border-radius: 10px;
+				background: var(--tint);
+				overflow-wrap: anywhere;
+			}
+			.text {
+				white-space: pre-wrap;
+				user-select: all;
+			}
+			.code {
+				font-family: var(--font-mono, ui-monospace, monospace);
+			}
+			.row {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+			}
+			button {
+				min-height: 40px;
+				padding: 0 16px;
+				border: 1px solid var(--rule);
+				border-radius: 8px;
+				background: transparent;
+				color: inherit;
+				font: inherit;
+				font-weight: 500;
+				cursor: pointer;
+			}
+			button.main {
+				border-color: transparent;
+				background: var(--brand);
+				color: var(--on-brand);
+			}
+			button:disabled {
+				opacity: 0.6;
+				cursor: default;
+			}
+			:focus-visible {
+				outline: 2px solid var(--brand);
+				outline-offset: 2px;
+			}
+			.bad {
+				color: var(--bad);
+			}
+		</style>
+	</head>
+	<body>
+		<main id="card" aria-live="polite"><p class="quiet">Loading…</p></main>
+		<script>
+			// Indebtio's card inside a chat: MCP Apps (2026-01-26) over postMessage, no library.
+			// Names, notes and messages come from people, so everything goes in as text, never HTML.
+			const card = document.getElementById("card");
+			const waiting = new Map();
+			let lastId = 0;
+			let canCallTools = false;
+
+			const post = (message) => parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+			const notify = (method, params = {}) => post({ method, params });
+			const request = (method, params) =>
+				new Promise((resolve, reject) => {
+					const id = ++lastId;
+					waiting.set(id, { resolve, reject });
+					post({ id, method, params });
+				});
+
+			function useHost(context = {}) {
+				const root = document.documentElement;
+				if (context.theme) root.style.colorScheme = context.theme;
+				for (const [name, value] of Object.entries(context.styles?.variables ?? {})) {
+					if (name.startsWith("--") && value) root.style.setProperty(name, value);
+				}
+			}
+
+			window.addEventListener("message", ({ source, data }) => {
+				if (source !== parent || data?.jsonrpc !== "2.0") return;
+				if (data.method === undefined) {
+					const call = waiting.get(data.id);
+					waiting.delete(data.id);
+					if (data.error) call?.reject(new Error(data.error.message));
+					else call?.resolve(data.result);
+				} else if (data.method === "ui/notifications/tool-result") {
+					show(data.params);
+				} else if (data.method === "ui/notifications/tool-cancelled") {
+					card.replaceChildren(el("p", "quiet", "Stopped."));
+				} else if (data.method === "ui/notifications/host-context-changed") {
+					useHost(data.params);
+				} else if (data.id !== undefined) {
+					// ui/resource-teardown and ping: nothing to save.
+					post({ id: data.id, result: {} });
+				}
+			});
+
+			/** An element with a class and its text or children. */
+			function el(tag, className, ...children) {
+				const node = document.createElement(tag);
+				if (className) node.className = className;
+				node.append(...children.filter((child) => child !== null && child !== undefined));
+				return node;
+			}
+			const line = (left, right, small) =>
+				el(
+					"div",
+					"line",
+					el("span", "", left, small ? el("small", "", small) : null),
+					el("span", "", right),
+				);
+			const section = (title, ...children) => el("section", "", el("h2", "", title), ...children);
+			const money = (m) => `${m.currency} ${m.amount}`;
+			const day = (iso) =>
+				new Intl.DateTimeFormat("en-GB", {
+					day: "numeric",
+					month: "short",
+					year: "numeric",
+					timeZone: "UTC",
+				}).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+
+			function button(label, className, onClick) {
+				const node = el("button", className, label);
+				node.type = "button";
+				node.addEventListener("click", () => onClick(node));
+				return node;
+			}
+
+			function copyButton(label, text, shown) {
+				return button(label, "main", async (node) => {
+					try {
+						await navigator.clipboard.writeText(text);
+						node.textContent = "Copied";
+					} catch {
+						// Some chat apps don't let a card copy: select it, so one key press does.
+						getSelection().selectAllChildren(shown);
+						let copied = false;
+						try {
+							copied = document.execCommand("copy");
+						} catch {}
+						node.textContent = copied ? "Copied" : "Selected, copy it now";
+					}
+					setTimeout(() => (node.textContent = label), 3000);
+				});
+			}
+
+			const done = [];
+			/** Runs a tool for the person's click, shows how it went, and lets the assistant know. */
+			async function act(item, name, args, success, told) {
+				const buttons = item.querySelectorAll("button");
+				for (const b of buttons) b.disabled = true;
+				item.querySelector(".bad")?.remove();
+				try {
+					const result = await request("tools/call", { name, arguments: args });
+					if (result.isError) throw new Error(result.content?.[0]?.text);
+					item.replaceChildren(el("p", "", success(result.structuredContent ?? {})));
+					done.push(told);
+					request("ui/update-model-context", {
+						content: [
+							{
+								type: "text",
+								text: `In the Indebtio card the user just did this: ${done.join(" ")}`,
+							},
+						],
+					}).catch(() => {});
+				} catch (error) {
+					for (const b of buttons) b.disabled = false;
+					item.append(
+						el("p", "bad", error.message || "That didn't work. Try again, or ask your assistant."),
+					);
+				}
+			}
+
+			function payment(p) {
+				const amount = money(p.amount);
+				const item = el(
+					"div",
+					"item",
+					el("p", "", `${p.counterpartyName} says they paid ${amount} on ${day(p.paidOn)}.`),
+					p.note ? el("p", "quiet", `Their note: “${p.note}”`) : null,
+				);
+				if (canCallTools) {
+					const no = button("Not received", "", async (node) => {
+						node.disabled = true;
+						const text = `I haven't received ${p.counterpartyName}'s payment of ${amount}.`;
+						try {
+							await request("ui/message", { role: "user", content: { type: "text", text } });
+						} catch {
+							node.disabled = false;
+							item.append(el("p", "quiet", "Tell your assistant that you haven't received it."));
+						}
+					});
+					const yes = button("I received it", "main", () =>
+						act(
+							item,
+							"respond_to_payment",
+							{ paymentId: p.id, decision: "confirm" },
+							({ debt }) =>
+								debt?.status === "settled"
+									? `Confirmed. ${p.counterpartyName}'s debt is settled.`
+									: `Confirmed. ${p.counterpartyName} has ${debt?.balanceText} left to pay.`,
+							`confirmed ${p.counterpartyName}'s payment of ${amount}.`,
+						),
+					);
+					item.append(el("div", "row", yes, no));
+				}
+				return item;
+			}
+
+			function reminder(n) {
+				const text = el("p", "text", n.text);
+				const mine = n.direction === "owed_by_me";
+				const item = el(
+					"div",
+					"item",
+					el(
+						"p",
+						"",
+						mine
+							? `You owe ${n.counterpartyName} ${n.balance}.`
+							: `Send this to ${n.counterpartyName} (${n.balance} left).`,
+					),
+					text,
+				);
+				const row = el("div", "row");
+				if (!mine && !n.linkMissing) row.append(copyButton("Copy message", n.text, text));
+				if (canCallTools && !n.linkMissing) {
+					row.append(
+						button(mine ? "Done" : "I've sent it", "", () =>
+							act(
+								item,
+								"mark_reminder_sent",
+								{ nudgeId: n.nudgeId },
+								() => (mine ? "Done." : `Marked as sent to ${n.counterpartyName}.`),
+								`marked the reminder for ${n.counterpartyName} as ${mine ? "done" : "sent"}.`,
+							),
+						),
+					);
+				}
+				if (n.linkMissing)
+					item.append(
+						el("p", "quiet", "The page link is missing. Ask your assistant for a new one."),
+					);
+				item.append(row);
+				return item;
+			}
+
+			const totals = (list) =>
+				el(
+					"div",
+					"lines",
+					...list.flatMap((t) => [
+						Number(t.owedToMe) ? line("Owed to you", `${t.currency} ${t.owedToMe}`) : null,
+						Number(t.owedByMe) ? line("You owe", `${t.currency} ${t.owedByMe}`) : null,
+					]),
+				);
+
+			function briefing(b) {
+				const parts = [];
+				if (b.paymentsToConfirm.length)
+					parts.push(section("Did you get this?", ...b.paymentsToConfirm.map(payment)));
+				if (b.remindersDue.length)
+					parts.push(section("Reminders to send", ...b.remindersDue.map(reminder)));
+				const dates = [...b.overdue, ...b.dueThisWeek];
+				if (dates.length) {
+					const shown = dates
+						.slice(0, 6)
+						.map((d) =>
+							line(
+								d.direction === "owed_to_me" ? d.counterpartyName : `You owe ${d.counterpartyName}`,
+								d.balance,
+								`${d.dueOn < b.today ? "Was due" : "Due"} ${day(d.dueOn)}`,
+							),
+						);
+					const more = dates.length - shown.length;
+					parts.push(
+						section(
+							"Dates",
+							el("div", "lines", ...shown),
+							more > 0 ? el("p", "quiet", `And ${more} more.`) : null,
+						),
+					);
+				}
+				return [
+					el("h1", "", parts.length ? "What needs you" : "Nothing needs you right now"),
+					...parts,
+					b.totals.length
+						? section(
+								`Open: ${b.openDebts} ${b.openDebts === 1 ? "debt" : "debts"}`,
+								totals(b.totals),
+							)
+						: null,
+				];
+			}
+
+			function person(p) {
+				if (!p.debts.length) return [el("h1", "", `Nothing open with ${p.name}`)];
+				const net = p.totals.map((t) => {
+					const amount = `${t.currency} ${t.net.replace("-", "")}`;
+					if (!Number(t.net)) return `You're even in ${t.currency}`;
+					return t.net.startsWith("-")
+						? `You owe ${p.name} ${amount}`
+						: `${p.name} owes you ${amount}`;
+				});
+				const lines = p.debts.map((d) =>
+					line(
+						d.note ?? (d.direction === "owed_to_me" ? "Money you lent" : "Money you borrowed"),
+						`${d.direction === "owed_by_me" ? "−" : ""}${d.balanceText}`,
+						[
+							d.direction === "owed_to_me" ? "Owed to you" : "You owe",
+							d.dueOn && `due ${day(d.dueOn)}`,
+						]
+							.filter(Boolean)
+							.join(", "),
+					),
+				);
+				return [el("h1", "", net.join(". ")), el("div", "lines", ...lines)];
+			}
+
+			function shared(list, title) {
+				return [
+					el("h1", "", title),
+					...list.map(({ debt, share }) => {
+						if (!share) return line(debt.counterpartyName, debt.balanceText);
+						const text = `${share.link}\nCode: ${share.code}`;
+						const shown = el("p", "text code", text);
+						return el(
+							"div",
+							"item",
+							el(
+								"div",
+								"line",
+								el("span", "", debt.counterpartyName),
+								el("span", "", debt.balanceText),
+							),
+							shown,
+							el("div", "row", copyButton("Copy link and code", text, shown)),
+						);
+					}),
+					list.some((d) => d.share)
+						? el("p", "quiet", "The codes are shown only now. Send each person their own.")
+						: null,
+				];
+			}
+
+			function show(result) {
+				let data = result.structuredContent;
+				const text = result.content?.[0]?.text ?? "";
+				if (!data && !result.isError) {
+					try {
+						data = JSON.parse(text);
+					} catch {}
+				}
+				let parts;
+				if (result.isError || !data) parts = [el("p", "quiet", text || "There's nothing to show.")];
+				else if (data.remindersDue) parts = briefing(data);
+				else if (data.userShare)
+					parts = shared(
+						data.debts,
+						`${money(data.total)} split. Your share is ${money(data.userShare)}`,
+					);
+				else if (data.totals) parts = person(data);
+				else if (data.debt)
+					parts = shared(
+						[data],
+						data.debt.direction === "owed_to_me" ? "Recorded" : "Noted, only for you",
+					);
+				else parts = [el("p", "quiet", "Done.")];
+				card.replaceChildren(...parts.filter(Boolean));
+			}
+
+			(async () => {
+				const host = await request("ui/initialize", {
+					protocolVersion: "2026-01-26",
+					clientInfo: { name: "Indebtio", version: "1.1.0" },
+					appInfo: { name: "Indebtio", version: "1.1.0" },
+					appCapabilities: { availableDisplayModes: ["inline"] },
+				});
+				canCallTools = Boolean(host.hostCapabilities?.serverTools);
+				useHost(host.hostContext);
+				notify("ui/notifications/initialized");
+				new ResizeObserver(() => {
+					const { width, height } = document.documentElement.getBoundingClientRect();
+					notify("ui/notifications/size-changed", {
+						width: Math.ceil(width),
+						height: Math.ceil(height),
+					});
+				}).observe(document.documentElement);
+			})();
+		</script>
+	</body>
+</html>

@@ -35,7 +35,7 @@ function randomCode(): string {
  * only with at least two digits, capitals and small letters each; about one
  * random token in eight has fewer and would be logged in full.
  */
-function randomToken(): string {
+export function randomToken(): string {
 	for (;;) {
 		const token = randomId(16);
 		if ([/\d/g, /[A-Z]/g, /[a-z]/g].every((kind) => (token.match(kind) ?? []).length >= 2)) {

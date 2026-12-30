@@ -28,6 +28,7 @@ import { formatMoney } from "../core/money.ts";
 import { notifyUser, pushConfig, type PushMessage } from "../core/push.ts";
 import { deliverWebhooks } from "../core/webhooks.ts";
 import { listPayments, reportPayment, type PaymentRow } from "../core/payments.ts";
+import { payDetails } from "../core/pay.ts";
 import { ratedCurrencies } from "../core/rates.ts";
 import {
 	acknowledge,
@@ -46,6 +47,7 @@ import { logSecurity } from "../auth/log.ts";
 import { signToken, verifyToken } from "../crypto.ts";
 import { getUser, type User } from "../db/users.ts";
 import { Layout, Row } from "./pages.tsx";
+import { HowToPay } from "./pay.tsx";
 
 type Ctx = Context<{ Bindings: Env }>;
 
@@ -446,7 +448,10 @@ function DebtPage(props: PageProps) {
 			{open && !unlocked && (
 				<section class="section" id="answer" aria-labelledby="code-title">
 					<h2 id="code-title">Answer this note</h2>
-					<p>To answer, enter the 6-digit code {name} gave you.</p>
+					<p>
+						To answer{payDetails(creditor) && " or see how to pay"}, enter the 6-digit code {name}{" "}
+						gave you.
+					</p>
 					{props.codeError && (
 						<p class="notice error" role="alert">
 							{props.codeError}
@@ -473,6 +478,8 @@ function DebtPage(props: PageProps) {
 					)}
 				</section>
 			)}
+
+			{open && unlocked && <HowToPay debt={debt} creditor={creditor} />}
 
 			{open && unlocked && (
 				<section class="section answers" id="answer" aria-labelledby="answer-title">

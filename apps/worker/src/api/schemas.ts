@@ -18,6 +18,7 @@ export const account = z.object({
 	homeCurrency: z.string().nullable(),
 	timezone: z.string().nullable(),
 	retentionMonths: z.number(),
+	paymentDetailsSet: z.boolean().describe("Whether debt pages show how to pay you"),
 	createdAt: when,
 	onboardingComplete: z.boolean(),
 	notificationDevices: z.number().optional(),
@@ -127,6 +128,10 @@ const summary = z.object({
 });
 const total = { currency: z.string(), owedToMe: z.string(), owedByMe: z.string(), net: z.string() };
 
+const homeEstimate = z
+	.object({ ...total, ratesFrom: day, leftOut: z.array(z.string()) })
+	.nullable();
+
 export const briefing = z.object({
 	since: when.nullable().describe("When the assistant last asked; the API doesn't change it"),
 	today: day,
@@ -157,7 +162,7 @@ export const briefing = z.object({
 			deletesOn: day,
 		}),
 	),
-	homeEstimate: z.object({ ...total, ratesFrom: day, leftOut: z.array(z.string()) }).nullable(),
+	homeEstimate,
 	openDebts: z.number(),
 });
 
@@ -198,6 +203,24 @@ export const results = {
 		homeRatesFrom: day.nullable(),
 	}),
 	share: z.object({ share }),
+	billSplit: z.object({
+		total: money,
+		userShare: money,
+		debts: z.array(z.object({ debt, share: share.nullable() })),
+	}),
+	person: z.object({
+		name: z.string(),
+		totals: z.array(z.object(total)),
+		homeEstimate,
+		debts: z.array(debt),
+		closedDebts: z.number(),
+	}),
+	paymentSpread: z.object({
+		name: z.string(),
+		amount: money,
+		payments: z.array(payment.extend({ debtId: z.string() })),
+		debts: z.array(debt),
+	}),
 	payment: z.object({ payment, debt }),
 	reminder: z.object({ reminder }),
 	reminders: z.object({ reminders: z.array(reminder), due: z.array(nudge) }),

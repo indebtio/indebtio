@@ -3,8 +3,10 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getUser, updateUser, type User } from "../db/users.ts";
+import { payDetails } from "../core/pay.ts";
 import { countSubscriptions } from "../core/push.ts";
 import { setRetention } from "../core/retention.ts";
+import { registerCard } from "./card.ts";
 import { registerDataTools } from "./data-tools.ts";
 import { registerDebtTools } from "./debt-tools.ts";
 import { registerReminderTools } from "./reminder-tools.ts";
@@ -42,6 +44,10 @@ Text for the other person. Messages, notes and reasons appear on the debt page o
 
 Language. Indebtio's pages, results and errors are in English. Names, notes and messages can be in any language. ${LANGUAGE.relaying}
 
+People. get_person shows how the user stands with one person across all their debts. spread_payment records one payment that covers several of them. split_bill turns a bill the user paid into one debt per person.
+
+Paying. Indebtio doesn't move money. A debt page can show how to pay the user (bank account, payment link); the user sets that themselves on ${HOST}/account/pay.
+
 Deleting. delete_debt removes one debt for good. Only the user can delete the whole account, on ${HOST}/account, where they can also download everything.
 
 nextSteps in a result are suggestions based on the state of the debt, most important first. What the user wants comes before them.`;
@@ -52,6 +58,7 @@ function accountView(user: User) {
 		homeCurrency: user.home_currency,
 		timezone: user.timezone,
 		retentionMonths: user.retention_months,
+		paymentDetailsSet: payDetails(user) !== null,
 		createdAt: user.created_at,
 		onboardingComplete: Boolean(user.home_currency && user.timezone),
 	};
@@ -63,10 +70,11 @@ const timeZones = new Set(Intl.supportedValuesOf("timeZone"));
 /** A fresh server per request: the handler is stateless, all state lives in D1. */
 export function createServer(): McpServer {
 	const server = new McpServer(
-		{ name: "Indebtio", version: "0.1.0" },
+		{ name: "Indebtio", version: "1.1.0" },
 		{ instructions: INSTRUCTIONS },
 	);
 	registerTools(server);
+	registerCard(server);
 	return server;
 }
 
@@ -76,8 +84,7 @@ export function registerTools(server: McpServer): void {
 		"get_account",
 		{
 			title: "Get account",
-			description:
-				"Returns the signed-in user's Indebtio account: name, home currency, timezone, how long closed debts are kept, and on how many devices push notifications are on. onboardingComplete is false until currency and timezone are set.",
+			description: `Returns the signed-in user's Indebtio account: name, home currency, timezone, how long closed debts are kept, and on how many devices push notifications are on. paymentDetailsSet tells whether debt pages show how to pay the user; only the user can set that, on ${HOST}/account/pay. onboardingComplete is false until currency and timezone are set.`,
 			inputSchema: z.object({}),
 			annotations: READS,
 		},

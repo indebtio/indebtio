@@ -67,6 +67,20 @@ export async function getDebt(
 	return debt;
 }
 
+/** Several of the user's debts, in the order of the ids. */
+export async function getDebts(
+	db: D1Database,
+	userId: string,
+	ids: string[],
+): Promise<DebtWithBalance[]> {
+	const { results } = await db
+		.prepare(`${WITH_BALANCE} WHERE d.user_id = ? AND d.id IN (SELECT value FROM json_each(?))`)
+		.bind(userId, JSON.stringify(ids))
+		.all<DebtWithBalance>();
+	const byId = new Map(results.map((debt) => [debt.id, debt]));
+	return ids.map((id) => byId.get(id)!);
+}
+
 /** For the debt page, which finds a debt by its access row rather than its owner. */
 export async function getDebtById(db: D1Database, debtId: string): Promise<DebtWithBalance | null> {
 	return db.prepare(`${WITH_BALANCE} WHERE d.id = ?`).bind(debtId).first<DebtWithBalance>();
@@ -142,7 +156,8 @@ export const REPEAT_WINDOW = "-10 minutes";
 const LIKELY_REPEAT = `d.user_id = ? AND d.direction = ? AND d.amount_minor = ? AND d.currency = ?
 	AND d.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)`;
 
-export async function createDebt(db: D1Database, user: User, input: CreateDebtInput, links: Links) {
+/** Checks a new debt's details. */
+function parseDebt(user: User, input: CreateDebtInput) {
 	const currency = (input.currency ?? user.home_currency ?? "").toUpperCase();
 	if (!currency) {
 		throw new DomainError("Which currency? The account has no home currency yet.");
@@ -158,63 +173,60 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 	}
 	const dueOn = input.dueOn ? isoDate(input.dueOn, "due date") : null;
 	if (dueOn && dueOn < lentOn) throw new DomainError("The due date is before the lent date.");
-	const name = cleanName(input.counterpartyName);
-
-	/** The debt an earlier call with this requestId recorded. Its code can't be shown again. */
-	const findEarlier = async () => {
-		if (!input.requestId) return null;
-		const debt = await db
-			.prepare(`${WITH_BALANCE} WHERE d.user_id = ? AND d.request_id = ?`)
-			.bind(user.id, input.requestId)
-			.first<DebtWithBalance>();
-		if (!debt) return null;
-		// The total may have changed since, so compare with the amount first recorded.
-		const created = await db
-			.prepare("SELECT payload FROM debt_events WHERE debt_id = ? AND type = 'created'")
-			.bind(debt.id)
-			.first<{ payload: string }>();
-		const original = created
-			? (JSON.parse(created.payload) as { amountMinor: number }).amountMinor
-			: debt.amount_minor;
-		if (
-			original !== amountMinor ||
-			debt.currency !== currency ||
-			debt.direction !== input.direction ||
-			normalizeName(debt.counterparty_name) !== normalizeName(name)
-		) {
-			throw requestIdReused(
-				`a debt with ${debt.counterparty_name} (${formatMoney(original, debt.currency)})`,
-			);
-		}
-		return { debt, access: null, repeated: true };
+	return {
+		direction: input.direction,
+		name: cleanName(input.counterpartyName),
+		amountMinor,
+		currency,
+		lentOn,
+		dueOn,
+		note: cleanNote(input.note),
+		requestId: input.requestId,
+		confirmDuplicate: input.confirmDuplicate,
 	};
-	const earlier = await findEarlier();
-	if (earlier) return earlier;
-	// Debts the user owes have no page, so nobody else is affected by them.
-	if (input.direction === "owed_to_me") await requireNotBlocked(db, user);
-	const likelyRepeat = [user.id, input.direction, amountMinor, currency, REPEAT_WINDOW];
-	if (!input.confirmDuplicate) {
-		const { results: recent } = await db
-			.prepare(`${WITH_BALANCE} WHERE ${LIKELY_REPEAT}`)
-			.bind(...likelyRepeat)
-			.all<DebtWithBalance>();
-		const same = recent.find((d) => normalizeName(d.counterparty_name) === normalizeName(name));
-		if (same) {
-			throw new DomainError(
-				`This looks like a repeat: the same debt (${name}, ${formatMoney(amountMinor, currency)}) was recorded a few minutes ago with debtId ${same.id}. If the user means a separate, second debt, call again with confirmDuplicate: true. Otherwise there's nothing to do.`,
-			);
-		}
+}
+type NewDebt = ReturnType<typeof parseDebt>;
+
+/** The debt an earlier call with this requestId recorded. */
+async function findEarlier(db: D1Database, user: User, wanted: NewDebt) {
+	if (!wanted.requestId) return null;
+	const debt = await db
+		.prepare(`${WITH_BALANCE} WHERE d.user_id = ? AND d.request_id = ?`)
+		.bind(user.id, wanted.requestId)
+		.first<DebtWithBalance>();
+	if (!debt) return null;
+	// The total may have changed since, so compare with the amount first recorded.
+	const created = await db
+		.prepare("SELECT payload FROM debt_events WHERE debt_id = ? AND type = 'created'")
+		.bind(debt.id)
+		.first<{ payload: string }>();
+	const original = created
+		? (JSON.parse(created.payload) as { amountMinor: number }).amountMinor
+		: debt.amount_minor;
+	if (
+		original !== wanted.amountMinor ||
+		debt.currency !== wanted.currency ||
+		debt.direction !== wanted.direction ||
+		normalizeName(debt.counterparty_name) !== normalizeName(wanted.name)
+	) {
+		throw requestIdReused(
+			`a debt with ${debt.counterparty_name} (${formatMoney(original, debt.currency)})`,
+		);
 	}
-	const id = randomId();
-	const statements = [
+	return debt;
+}
+
+function insertDebt(db: D1Database, user: User, id: string, debt: NewDebt): D1PreparedStatement[] {
+	const likelyRepeat = [user.id, debt.direction, debt.amountMinor, debt.currency, REPEAT_WINDOW];
+	return [
 		db
 			.prepare(
 				`INSERT INTO debts (id, user_id, direction, counterparty_name, amount_minor, currency,
 				   lent_on, due_on, note, request_id)
 				 VALUES (?, ?, ?, ?, ?, ${
-						input.confirmDuplicate
+						debt.confirmDuplicate
 							? "?"
-							: // Another request may have recorded the same debt since the check above. The
+							: // Another request may have recorded the same debt since the check for repeats. The
 								// missing currency makes the database refuse it; commit.ts has the message.
 								`CASE WHEN EXISTS (SELECT 1 FROM debts d WHERE ${LIKELY_REPEAT}
 									AND d.counterparty_name = ? COLLATE NOCASE) THEN NULL ELSE ? END`
@@ -223,40 +235,107 @@ export async function createDebt(db: D1Database, user: User, input: CreateDebtIn
 			.bind(
 				id,
 				user.id,
-				input.direction,
-				name,
-				amountMinor,
-				...(input.confirmDuplicate ? [] : [...likelyRepeat, name]),
-				currency,
-				lentOn,
-				dueOn,
-				cleanNote(input.note),
-				input.requestId ?? null,
+				debt.direction,
+				debt.name,
+				debt.amountMinor,
+				...(debt.confirmDuplicate ? [] : [...likelyRepeat, debt.name]),
+				debt.currency,
+				debt.lentOn,
+				debt.dueOn,
+				debt.note,
+				debt.requestId ?? null,
 			),
 		event(db, id, "created", "creditor", {
-			direction: input.direction,
-			amountMinor,
-			currency,
-			lentOn,
-			dueOn,
+			direction: debt.direction,
+			amountMinor: debt.amountMinor,
+			currency: debt.currency,
+			lentOn: debt.lentOn,
+			dueOn: debt.dueOn,
 		}),
 	];
-	// Only money owed to the user gets a page to share; the user's own debts stay private.
-	let access: { url: string; code: string } | null = null;
-	if (input.direction === "owed_to_me") {
-		const issued = await issueAccess(db, id, links);
-		statements.push(issued.statement);
-		access = { url: issued.url, code: issued.code };
+}
+
+export interface CreatedDebt {
+	debt: DebtWithBalance;
+	/** The new page's link and code: only now, and only for money owed to the user. */
+	access: { url: string; code: string } | null;
+	/** An earlier call with the same requestId recorded it. Its code can't be shown again. */
+	repeated: boolean;
+}
+
+/** Records debts together: all of them, or none. */
+export async function createDebts(
+	db: D1Database,
+	user: User,
+	inputs: CreateDebtInput[],
+	links: Links,
+): Promise<CreatedDebt[]> {
+	const wanted = inputs.map((input) => parseDebt(user, input));
+	/** A retry finds every debt of the earlier call, because they were recorded together. */
+	const recorded = async () => {
+		const debts = await Promise.all(wanted.map((debt) => findEarlier(db, user, debt)));
+		const found = debts.filter((debt) => debt !== null);
+		if (!found.length) return null;
+		if (found.length < wanted.length) throw requestIdReused("something else");
+		return found.map((debt) => ({ debt, access: null, repeated: true }));
+	};
+	const earlier = await recorded();
+	if (earlier) return earlier;
+	// Debts the user owes have no page, so nobody else is affected by them.
+	if (wanted.some((debt) => debt.direction === "owed_to_me")) await requireNotBlocked(db, user);
+	const { results: recent } = await db
+		.prepare(
+			`${WITH_BALANCE} WHERE d.user_id = ? AND d.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)`,
+		)
+		.bind(user.id, REPEAT_WINDOW)
+		.all<DebtWithBalance>();
+	for (const debt of wanted.filter((d) => !d.confirmDuplicate)) {
+		const same = recent.find(
+			(d) =>
+				d.direction === debt.direction &&
+				d.amount_minor === debt.amountMinor &&
+				d.currency === debt.currency &&
+				normalizeName(d.counterparty_name) === normalizeName(debt.name),
+		);
+		if (same) {
+			throw new DomainError(
+				`This looks like a repeat: the same debt (${debt.name}, ${formatMoney(debt.amountMinor, debt.currency)}) was recorded a few minutes ago with debtId ${same.id}. If the user means a separate, second debt, call again with confirmDuplicate: true. Otherwise there's nothing to do.`,
+			);
+		}
+	}
+	const statements: D1PreparedStatement[] = [];
+	const made: { id: string; access: CreatedDebt["access"] }[] = [];
+	for (const debt of wanted) {
+		const id = randomId();
+		statements.push(...insertDebt(db, user, id, debt));
+		// Only money owed to the user gets a page to share; the user's own debts stay private.
+		let access: CreatedDebt["access"] = null;
+		if (debt.direction === "owed_to_me") {
+			const issued = await issueAccess(db, id, links);
+			statements.push(issued.statement);
+			access = { url: issued.url, code: issued.code };
+		}
+		made.push({ id, access });
 	}
 	try {
 		await commit(db, statements);
 	} catch (error) {
 		// The same call may have been recorded by another request a moment ago.
-		const earlier = await findEarlier();
-		if (earlier) return earlier;
+		const already = await recorded();
+		if (already) return already;
 		throw error;
 	}
-	return { debt: await getDebt(db, user.id, id), access, repeated: false };
+	const debts = await getDebts(
+		db,
+		user.id,
+		made.map((m) => m.id),
+	);
+	return made.map(({ access }, i) => ({ debt: debts[i]!, access, repeated: false }));
+}
+
+export async function createDebt(db: D1Database, user: User, input: CreateDebtInput, links: Links) {
+	const [created] = await createDebts(db, user, [input], links);
+	return created!;
 }
 
 export interface ListDebtsInput {

@@ -560,3 +560,23 @@ textarea.input {
 .share-actions > .primary {
 	grid-column: 1 / -1;
 }
+
+/* How to pay, on the debt page. The code stays black on white in dark mode, so phones can read it. */
+.pay-iban {
+	overflow-wrap: anywhere;
+	user-select: all;
+}
+
+.pay-qr {
+	display: grid;
+	justify-items: center;
+	gap: var(--space-3);
+	margin: 0;
+	text-align: center;
+}
+
+.pay-qr svg {
+	width: min(100%, 14rem);
+	height: auto;
+	border-radius: 4px;
+}
