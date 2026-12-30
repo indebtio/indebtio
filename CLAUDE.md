@@ -62,6 +62,7 @@ Production secrets (`SESSION_SECRET`, `CONSENT_SECRET`, `GOOGLE_CLIENT_SECRET`, 
 - `apps/worker`: the app at indebt.io (everything below).
 - `apps/site`: the landing page at indebtio.com. Astro, fully prerendered, deployed as Worker `indebtio-site` with `cf deploy` from `apps/site` (`pnpm dev` there runs on :4321).
 - `server.json`: Indebtio's entry in the official MCP registry. After changing it, raise its `version` and run the "Publish to the MCP registry" workflow.
+- `listings`: the texts, package, test cases and pictures for the ChatGPT and Claude directories, and the reviewers' sample data. Update them when a tool changes.
 - `packages/sdk`: the TypeScript client and `indebtio` command line. `openapi.json` is a snapshot of what the app serves, and `src/generated.ts` is made from it. After changing the API: `pnpm --filter @indebtio/worker exec vp test test/openapi.test.ts -u`, then `pnpm --filter @indebtio/sdk generate`. The docs at indebtio.com/docs are made from the same file.
 - `packages/brand`: design tokens, IBM Plex fonts and shared components (`brand.css`). The site imports it directly; the worker serves a copy from `public/brand/`. Design rules are in `DESIGN.md`, product facts in `PRODUCT.md` (both used by the Impeccable design plugin).
 
