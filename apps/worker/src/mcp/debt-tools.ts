@@ -7,6 +7,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getBriefing } from "../core/briefing.ts";
+import { MAX_PEOPLE, splitBill } from "../core/bills.ts";
 import { homeConverter } from "../core/home.ts";
 import {
 	balanceMinor,
@@ -20,6 +21,7 @@ import {
 import { debtDetail } from "../core/detail.ts";
 import { DomainError, RateLimitError } from "../core/errors.ts";
 import { describeDebt, findDebt, type DebtRef } from "../core/lookup.ts";
+import { moneyView } from "../core/money.ts";
 import {
 	listPayments,
 	paymentView,
@@ -27,6 +29,7 @@ import {
 	respondToPayment,
 	undoPayment,
 } from "../core/payments.ts";
+import { getPerson, spreadPayment } from "../core/people.ts";
 import { followNewPlan } from "../core/reminders.ts";
 import { replyToDebtor } from "../core/thread.ts";
 import {
@@ -41,6 +44,7 @@ import {
 	result,
 	type ToolContext,
 } from "./context.ts";
+import { SHOWS_CARD } from "./card.ts";
 import * as next from "./next-steps.ts";
 
 /** Amounts are decimal strings; numbers are accepted too, since assistants often send them. */
@@ -87,6 +91,21 @@ const SHARE_NOTE =
 /** The most debts in one list_debts result. */
 const PAGE = 200;
 
+const person = z
+	.string()
+	.min(1)
+	.max(60)
+	.describe("The other person's name as the user says it, e.g. Tom");
+
+async function limitNewDebts(userId: string): Promise<void> {
+	const { success } = await env.DEBT_RATE_LIMIT.limit({ key: userId });
+	if (!success) {
+		throw new RateLimitError(
+			"That's a lot of new debts in a short time, so this one wasn't recorded. Wait a minute, then call again with the same requestId.",
+		);
+	}
+}
+
 export function registerDebtTools(server: McpServer): void {
 	const db = () => env.DB;
 	const find = async (userId: string, ref: DebtRef, includeClosed = false) =>
@@ -121,16 +140,12 @@ export function registerDebtTools(server: McpServer): void {
 				confirmDuplicate,
 			}),
 			annotations: ADDS,
+			_meta: SHOWS_CARD,
 		},
 		async (input, context: ToolContext) => {
 			await requireWrite(context);
 			const user = await currentUser();
-			const { success } = await env.DEBT_RATE_LIMIT.limit({ key: user.id });
-			if (!success) {
-				throw new RateLimitError(
-					"That's a lot of new debts in a short time, so this one wasn't recorded. Wait a minute, then call again with the same requestId.",
-				);
-			}
+			await limitNewDebts(user.id);
 			const { debt, access, repeated } = await createDebt(db(), user, input, links());
 			return result(
 				{
@@ -323,6 +338,117 @@ export function registerDebtTools(server: McpServer): void {
 	);
 
 	server.registerTool(
+		"split_bill",
+		{
+			title: "Split a bill",
+			description: `Splits a bill the user paid, such as a dinner or a trip, between the user and other people: each other person gets a debt of their own, with its own page, link and code. Shares are equal unless a person has an amount. The user takes the cents that don't divide. All the debts are recorded, or none.`,
+			inputSchema: z.object({
+				total: amount.describe('The whole bill, e.g. "120"'),
+				currency: currency.optional(),
+				people: z
+					.array(
+						z.object({
+							name: z.string().min(1).max(60).describe("The other person's name"),
+							amount: amount
+								.optional()
+								.describe("What this person owes, if it isn't an equal share"),
+						}),
+					)
+					.min(1)
+					.max(MAX_PEOPLE)
+					.describe("Everyone who owes the user a share, without the user"),
+				includeUser: z
+					.boolean()
+					.optional()
+					.describe("Whether the user also has a share of the bill. Default true."),
+				lentOn: date("When the user paid the bill").optional(),
+				dueOn: date("When it should be paid back").optional(),
+				note: z
+					.string()
+					.max(280)
+					.optional()
+					.describe("What it was for, e.g. Dinner on Friday. Everyone sees it on their page."),
+				requestId,
+				confirmDuplicate,
+			}),
+			annotations: ADDS,
+			_meta: SHOWS_CARD,
+		},
+		async (input, context: ToolContext) => {
+			await requireWrite(context, input.people.length);
+			const user = await currentUser();
+			await limitNewDebts(user.id);
+			const { created, currency, totalMinor, userMinor } = await splitBill(
+				db(),
+				user,
+				input,
+				links(),
+			);
+			return result(
+				{
+					total: moneyView(totalMinor, currency),
+					userShare: moneyView(userMinor, currency),
+					debts: created.map(({ debt, access }) => ({
+						debt: debtView(debt, user.timezone),
+						share: access ? { link: access.url, code: access.code, note: SHARE_NOTE } : null,
+					})),
+					nextSteps: next.afterSplit(created),
+				},
+				user,
+			);
+		},
+	);
+
+	server.registerTool(
+		"get_person",
+		{
+			title: "Get a person",
+			description:
+				"How the user stands with one person: every open debt between them in both directions, what each owes the other per currency, the net, and an estimate in the home currency when there are other currencies. For questions like how things stand with Tom.",
+			inputSchema: z.object({ person }),
+			annotations: READS,
+			_meta: SHOWS_CARD,
+		},
+		async (input) => {
+			const user = await currentUser();
+			const found = await getPerson(db(), user, input.person);
+			return result({ ...found, nextSteps: next.forPerson(found) }, user);
+		},
+	);
+
+	server.registerTool(
+		"spread_payment",
+		{
+			title: "Spread a payment",
+			description:
+				"Records one payment that covers several debts with the same person, in either direction. It pays off the debts in the payment's currency one after another, the one due first before the others, and counts at once. For a payment on a single debt, or in another currency than the debt, there's record_payment. Each part can be taken back with undo_payment.",
+			inputSchema: z.object({
+				person,
+				direction: direction
+					.optional()
+					.describe(
+						"Who paid, needed only when both owe each other: owed_to_me if they paid the user, owed_by_me if the user paid them",
+					),
+				amount,
+				currency: currency
+					.optional()
+					.describe("Needed only when the debts are in several currencies"),
+				paidOn: date("When it was paid").optional(),
+				note: z.string().max(280).optional().describe("e.g. bank transfer, cash"),
+				requestId,
+				confirmDuplicate,
+			}),
+			annotations: ADDS,
+		},
+		async (input, context: ToolContext) => {
+			await requireWrite(context);
+			const user = await currentUser();
+			const { repeated, ...paid } = await spreadPayment(db(), user, input);
+			return result({ ...paid, nextSteps: next.afterSpread(paid, repeated) }, user);
+		},
+	);
+
+	server.registerTool(
 		"respond_to_payment",
 		{
 			title: "Confirm or reject a payment",
@@ -410,6 +536,7 @@ export function registerDebtTools(server: McpServer): void {
 			description: `What needs the user's attention: reminders due to send, what the other people did since the last briefing (acknowledgments, reported payments, proposed plans, disputes, messages), payments to confirm, plans to answer, disputed and overdue debts, debts due this week, totals per currency and an estimate in the home currency, and nextSteps in order of importance. Call it when the user asks what's new or how things stand. ${LANGUAGE.relaying}`,
 			inputSchema: z.object({}),
 			annotations: READS,
+			_meta: SHOWS_CARD,
 		},
 		async () => {
 			const user = await currentUser();

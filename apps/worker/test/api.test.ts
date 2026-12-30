@@ -97,8 +97,12 @@ it("runs a debt from start to finish, with answers that match the OpenAPI schema
 	await run("reply", { debtId }, { message: "Thanks!" });
 	await run("regenerateAccess", { debtId });
 	await run("getDebt", { debtId });
+	await run("splitBill", {}, { total: "30", people: [{ name: "Tom" }, { name: "Grace" }] });
+	expect((await run("getPerson", { person: "Tom" })).debts).toHaveLength(2);
+	const spread = await run("spreadPayment", { person: "Tom" }, { amount: "15" });
+	expect(spread.payments).toHaveLength(1);
 	await run("closeDebt", { debtId }, { outcome: "forgiven" });
-	expect((await call(key, "GET", "/export")).body.debts).toHaveLength(1);
+	expect((await call(key, "GET", "/export")).body.debts).toHaveLength(3);
 	await run("deleteDebt", { debtId });
 	expect((await call(key, "GET", `/debts/${debtId}`)).status).toBe(404);
 	expect([...seen].sort()).toEqual(ROUTES.map((r) => r.id).sort());

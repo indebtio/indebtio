@@ -20,19 +20,20 @@ export const REGISTRATIONS_PER_DAY = 400;
  */
 export const ACCESS_PER_USER = 60;
 
-/** Counts one more, unless today's limit is reached. At the limit nothing is written. */
+/** Counts `by` more, unless that's over today's limit. At the limit nothing is written. */
 async function countToday(
 	db: D1Database,
 	day: string,
 	name: string,
 	limit: number,
+	by = 1,
 ): Promise<boolean> {
 	const row = await db
 		.prepare(
-			`INSERT INTO daily_counts (day, name, n) VALUES (?1, ?2, 1)
-			 ON CONFLICT (day, name) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n`,
+			`INSERT INTO daily_counts (day, name, n) VALUES (?1, ?2, ?4)
+			 ON CONFLICT (day, name) DO UPDATE SET n = n + ?4 WHERE n + ?4 <= ?3 RETURNING n`,
 		)
-		.bind(day, name, limit)
+		.bind(day, name, limit, by)
 		.first();
 	return row !== null;
 }
@@ -97,8 +98,9 @@ export async function maySignUp(
 /** Changes one user can make a day, through assistants and the REST API together. */
 export const CHANGES_PER_DAY = 500;
 
-export function mayChange(db: D1Database, userId: string, now = new Date()): Promise<boolean> {
-	return countToday(db, now.toISOString().slice(0, 10), `change:${userId}`, CHANGES_PER_DAY);
+export function mayChange(db: D1Database, userId: string, changes = 1): Promise<boolean> {
+	const day = new Date().toISOString().slice(0, 10);
+	return countToday(db, day, `change:${userId}`, CHANGES_PER_DAY, changes);
 }
 
 /** Whether this user's assistants may get or renew access once more today. */

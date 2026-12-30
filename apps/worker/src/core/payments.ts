@@ -38,6 +38,8 @@ export interface PaymentRow {
 	decided_at: string | null;
 	/** Set when a confirmed payment was undone; its status is then "rejected", so it doesn't count. */
 	undone_at: string | null;
+	/** The whole amount, when this is one part of a payment spread over several debts. */
+	spread_minor: number | null;
 }
 
 /** `debtCurrency` adds what a payment in another currency counts for. */
@@ -129,6 +131,56 @@ async function parsePayment(
 const LIKELY_REPEAT = `debt_id = ? AND amount_minor = ? AND currency = ? AND undone_at IS NULL
 	AND (status = 'pending' OR (reported_by = 'creditor' AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)))`;
 
+const pick = ({ requestId, confirmDuplicate }: PaymentInput) => ({ requestId, confirmDuplicate });
+
+/** The statements that record a payment the creditor reports, which counts at once. */
+export function insertPayment(
+	db: D1Database,
+	debt: DebtWithBalance,
+	payment: Awaited<ReturnType<typeof parsePayment>> & {
+		id: string;
+		requestId?: string;
+		confirmDuplicate?: boolean;
+		/** The whole amount, when this is one part of a payment over several debts. */
+		spreadMinor?: number;
+	},
+): D1PreparedStatement[] {
+	return [
+		db
+			.prepare(
+				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
+				   fx_rate, paid_on, note, status, request_id, spread_minor, decided_at)
+				 VALUES (?, ?, 'creditor', ${
+						payment.confirmDuplicate
+							? "?"
+							: // Another request may have recorded the same payment since the check for repeats. The
+								// missing amount makes the database refuse it; commit.ts has the message.
+								`CASE WHEN EXISTS (SELECT 1 FROM payments WHERE ${LIKELY_REPEAT}) THEN NULL ELSE ? END`
+					}, ?, ?, ?, ?, ?, 'confirmed', ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+			)
+			.bind(
+				payment.id,
+				debt.id,
+				...(payment.confirmDuplicate
+					? []
+					: [debt.id, payment.amountMinor, payment.currency, REPEAT_WINDOW]),
+				payment.amountMinor,
+				payment.currency,
+				payment.convertedMinor,
+				payment.fxRate,
+				payment.paidOn,
+				payment.note,
+				payment.requestId ?? null,
+				payment.spreadMinor ?? null,
+			),
+		event(db, debt.id, "payment_recorded", "creditor", {
+			paymentId: payment.id,
+			...payment.details,
+		}),
+		...settleIfPaid(db, debt.id, "creditor"),
+	];
+}
+
 /** A payment the creditor reports. It counts at once. */
 export async function recordPayment(
 	db: D1Database,
@@ -161,39 +213,7 @@ export async function recordPayment(
 	const payment = await parsePayment(db, debt, input, user.timezone);
 	if (!input.confirmDuplicate) await checkRepeat(db, debt, payment);
 	const id = randomId();
-	const statements = [
-		db
-			.prepare(
-				`INSERT INTO payments (id, debt_id, reported_by, amount_minor, currency, converted_minor,
-				   fx_rate, paid_on, note, status, request_id, decided_at)
-				 VALUES (?, ?, 'creditor', ${
-						input.confirmDuplicate
-							? "?"
-							: // Another request may have recorded the same payment since checkRepeat looked. The
-								// missing amount makes the database refuse it; commit.ts has the message.
-								`CASE WHEN EXISTS (SELECT 1 FROM payments WHERE ${LIKELY_REPEAT}) THEN NULL ELSE ? END`
-					}, ?, ?, ?, ?, ?, 'confirmed', ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
-			)
-			.bind(
-				id,
-				debt.id,
-				...(input.confirmDuplicate
-					? []
-					: [debt.id, payment.amountMinor, payment.currency, REPEAT_WINDOW]),
-				payment.amountMinor,
-				payment.currency,
-				payment.convertedMinor,
-				payment.fxRate,
-				payment.paidOn,
-				payment.note,
-				input.requestId ?? null,
-			),
-		event(db, debt.id, "payment_recorded", "creditor", {
-			paymentId: id,
-			...payment.details,
-		}),
-		...settleIfPaid(db, debt.id, "creditor"),
-	];
+	const statements = insertPayment(db, debt, { id, ...payment, ...pick(input) });
 	try {
 		await commit(db, statements);
 	} catch (error) {

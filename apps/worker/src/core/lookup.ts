@@ -4,7 +4,14 @@
  * the assistant can ask the user instead of guessing.
  */
 import { formatMoney } from "./money.ts";
-import { balanceMinor, getDebt, listDebts, type DebtWithBalance, type Direction } from "./debts.ts";
+import {
+	balanceMinor,
+	getDebt,
+	listDebts,
+	OPEN_STATUSES,
+	type DebtWithBalance,
+	type Direction,
+} from "./debts.ts";
 import { DomainError } from "./errors.ts";
 import { normalizeName } from "./names.ts";
 
@@ -33,7 +40,7 @@ export function describeDebt(debt: DebtWithBalance): string {
 	return `- ${parts.join(", ")} (debtId ${debt.id})`;
 }
 
-function matches(debts: DebtWithBalance[], person: string): DebtWithBalance[] {
+export function matches(debts: DebtWithBalance[], person: string): DebtWithBalance[] {
 	const wanted = normalizeName(person);
 	const exact = debts.filter((d) => normalizeName(d.counterparty_name) === wanted);
 	if (exact.length) return exact;
@@ -44,6 +51,18 @@ function matches(debts: DebtWithBalance[], person: string): DebtWithBalance[] {
 		const name = normalizeName(d.counterparty_name).split(" ");
 		return words.every((word) => name.includes(word));
 	});
+}
+
+/** Nobody by that name: says who there is, so a slip in a name is easy to put right. */
+export function noMatch(person: string, debts: DebtWithBalance[]): DomainError {
+	const open = debts.filter((d) => OPEN_STATUSES.includes(d.status));
+	const names = [...new Set(open.map((d) => d.counterparty_name))];
+	return new DomainError(
+		`There's no open debt with "${person}".` +
+			(names.length
+				? ` Open debts are with: ${names.slice(0, MAX_NAMES).join(", ")}${names.length > MAX_NAMES ? ` and ${names.length - MAX_NAMES} more (see list_debts)` : ""}. If one of these is who the user means, call again with that name; otherwise check with the user.`
+				: " The user has no open debts."),
+	);
 }
 
 /**
@@ -68,15 +87,7 @@ export async function findDebt(
 		found = matches(all, person);
 	}
 	if (found.length === 1) return found[0]!;
-	if (!found.length) {
-		const names = [...new Set(open.map((d) => d.counterparty_name))];
-		throw new DomainError(
-			`There's no open debt with "${person}".` +
-				(names.length
-					? ` Open debts are with: ${names.slice(0, MAX_NAMES).join(", ")}${names.length > MAX_NAMES ? ` and ${names.length - MAX_NAMES} more (see list_debts)` : ""}. If one of these is who the user means, call again with that name; otherwise check with the user.`
-					: " The user has no open debts."),
-		);
-	}
+	if (!found.length) throw noMatch(person, open);
 	throw new DomainError(
 		`More than one debt matches "${person}":\n${found.map(describeDebt).join("\n")}\nAsk the user which one they mean, then call again with its debtId.`,
 	);
