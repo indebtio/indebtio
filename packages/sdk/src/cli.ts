@@ -23,6 +23,9 @@ const COMMANDS: Record<string, [OperationId, ...string[]]> = {
 	"payments add": ["recordPayment", "debtId", "amount", "currency"],
 	"payments respond": ["respondToPayment", "paymentId", "decision"],
 	"payments undo": ["undoPayment", "paymentId", "reason"],
+	"bills split": ["splitBill", "total", "people", "currency"],
+	"people show": ["getPerson", "person"],
+	"people pay": ["spreadPayment", "person", "amount", "currency"],
 	"reminders list": ["listReminders"],
 	"reminders add": ["scheduleReminder", "debtId", "on", "message"],
 	"reminders update": ["updateReminder", "reminderId"],
@@ -51,8 +54,16 @@ function usage(command?: string): string {
 	return `Usage: indebtio <command> [--json]\n\n${lines.join("\n")}\n\nindebtio <command> --help shows its options.\nSet INDEBTIO_API_KEY to a key from https://indebt.io/account.`;
 }
 
+/** "Tom, Grace=10": Grace owes 10, and Tom an equal share of the rest. */
+const readPeople = (text: string) =>
+	text.split(",").map((part) => {
+		const [name, amount] = part.split("=").map((word) => word.trim());
+		return amount ? { name, amount } : { name };
+	});
+
 function read(name: string, text: string, kind: string | undefined): unknown {
 	if (!kind) throw new UsageError(`There's no option --${name}.`);
+	if (name === "people" && !text.trim().startsWith("[")) return readPeople(text);
 	if (text === "null") return null;
 	if (kind === "string") return text;
 	if (kind === "boolean" && (text === "true" || text === "false")) return text === "true";

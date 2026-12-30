@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Indebtio, IndebtioError, verifyWebhook } from "../dist/index.js";
+import { Indebtio, IndebtioError, operations, verifyWebhook } from "../dist/index.js";
 
 /** A stand-in API that remembers requests and gives the next answer. */
 const requests = [];
@@ -92,6 +92,22 @@ test("the command line reads arguments and flags", async () => {
 	assert.deepEqual(requests.at(-1).body, { dueOn: null, addAmount: { amount: "5" } });
 	await cli(["reminders", "update", "r1", "--cancel"]);
 	assert.deepEqual(requests.at(-1).body, { cancel: true });
+	await cli(["bills", "split", "120", "Tom, Grace=10", "EUR"]);
+	assert.deepEqual(requests.at(-1).body, {
+		total: "120",
+		people: [{ name: "Tom" }, { name: "Grace", amount: "10" }],
+		currency: "EUR",
+	});
+	await cli(["bills", "split", "60", '[{"name":"Tom, Jr."}]']);
+	assert.deepEqual(requests.at(-1).body.people, [{ name: "Tom, Jr." }]);
+	await cli(["people", "pay", "Tom Walsh", "100"]);
+	assert.equal(requests.at(-1).url, "/api/v1/people/Tom%20Walsh/payments");
+	assert.deepEqual(requests.at(-1).body, { amount: "100" });
+});
+
+test("the command line has a command for every operation", async () => {
+	const { stdout } = await cli(["--help"]);
+	for (const [id, { summary }] of Object.entries(operations)) assert(stdout.includes(summary), id);
 });
 
 test("the command line explains mistakes and never prints control characters", async () => {

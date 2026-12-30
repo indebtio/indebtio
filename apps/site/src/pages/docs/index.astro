@@ -32,6 +32,8 @@ const indebtio = new Indebtio({ apiKey: process.env.INDEBTIO_API_KEY });
 const { debts } = await indebtio.listDebts();`;
 const cli = `npx @indebtio/sdk debts list
 npx @indebtio/sdk debts add Tom 200 EUR --note "Concert tickets"
+npx @indebtio/sdk bills split 120 "Tom, Grace=10" EUR --note "Dinner"
+npx @indebtio/sdk people show Tom
 npx @indebtio/sdk --help`;
 const verify = `import { createHmac, timingSafeEqual } from "node:crypto";
 
