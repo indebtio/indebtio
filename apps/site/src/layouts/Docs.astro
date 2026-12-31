@@ -61,12 +61,7 @@ const pages = [
 					))}
 				</details>
 			</nav>
-			<script is:inline>
-				// Beside the text on wide screens, folded above it on narrow ones. Open without JavaScript.
-				if (matchMedia("(max-width: 899px)").matches) {
-					document.querySelector("[data-contents]").open = false;
-				}
-			</script>
+			<script is:inline src="/contents.js" />
 		</div>
 		<article class="docs-body">
 			<slot />
