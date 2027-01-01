@@ -104,16 +104,14 @@ import Prose from "../layouts/Prose.astro";
 		The website indebtio.com counts visits with Scalable Analytics, our own service at
 		collect.analytics.tools.scalable.dk. When you open a page, your browser sends a page view with the kind of place
 		you came from, such as Google, GitHub or Direct. When you follow a link to indebt.io, GitHub or
-		npm, it sends that site's domain. It doesn't send which page you opened or the full address you
-		came from.
+		npm, it sends that site's domain. Your browser sends a page label from a fixed list or Other. It sends no unrecognized paths, query strings, fragments or full referring addresses. We group recent views by minute and normally remove those counts within 15 minutes.
 	</p>
 	<p>
 		These are added to daily totals by source, country, browser and device type, kept in a database in
 		the EU for 90 days. The totals contain no IP addresses or visitor IDs. The counter sets no cookies
 		and stores nothing in your browser. The reason is legitimate interest: knowing whether the website
 		is found and used. To opt out, turn on Global Privacy Control or Do Not Track in your browser. The
-		website also works if you block the counter. The app and the debt pages at indebt.io don't use
-		analytics.
+		website also works if you block the counter. The hosted app can also count new accounts and debts successfully recorded. It sends Scalable Analytics only an action name and count. We keep daily totals in the EU for 90 days. No debt details, amounts or identifiers are sent. We skip requests carrying Do Not Track or Global Privacy Control. Assistants and API clients may not forward browser preferences. Debt pages and self-hosted copies do not report these events.
 	</p>
 
 	<h2>Who else handles the data</h2>
