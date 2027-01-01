@@ -37,6 +37,10 @@ export default defineConfig(({ mode }) => {
 			env: {
 				...(hostedCounts && mode === "production"
 					? {
+							APP_FLAGS: bindings.worker({
+								worker: "scalable-analytics",
+								exportName: "IndebtioFlags",
+							}),
 							APP_COUNTS: bindings.worker({
 								worker: "scalable-analytics",
 								exportName: "IndebtioEvents",
