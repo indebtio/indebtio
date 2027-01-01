@@ -11,6 +11,14 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 /** The local development database. Not a real Cloudflare database. */
 export const LOCAL_DB_ID = "00000000-0000-4000-8000-000000000001";
 
+declare const process: { env: Record<string, string | undefined> };
+// Only the upstream production deployment gets a private counting binding.
+// Local builds, forks and self-hosted copies have no reporting destination.
+const hostedCounts =
+	process.env["GITHUB_REPOSITORY_ID"] === "1499768768" &&
+	process.env["GITHUB_REF"] === "refs/heads/main" &&
+	process.env["GITHUB_JOB"] === "deploy";
+
 export default defineConfig(({ mode }) => {
 	const production = mode === "production";
 	return {
@@ -27,6 +35,14 @@ export default defineConfig(({ mode }) => {
 			// www.indebt.io only redirects to indebt.io (see src/index.ts).
 			domains: production ? ["indebt.io", "www.indebt.io"] : undefined,
 			env: {
+				...(hostedCounts && mode === "production"
+					? {
+							APP_COUNTS: bindings.worker({
+								worker: "scalable-analytics",
+								exportName: "IndebtioEvents",
+							}),
+						}
+					: {}),
 				// All application data, in the EU jurisdiction. Locally a fixed ID lets
 				// `pnpm db:migrate` target the same database that `cf dev` uses.
 				DB: bindings.d1(

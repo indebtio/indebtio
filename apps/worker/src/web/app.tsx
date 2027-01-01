@@ -6,6 +6,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { Hono, type Context } from "hono";
+import { countAction } from "../counts.ts";
 import { logSecurity } from "../auth/log.ts";
 import { googleAuthorizeUrl, googleEnabled, googleIdentity } from "../auth/google.ts";
 import {
@@ -567,6 +568,7 @@ app.post("/auth/passkey/register/verify", async (c) => {
 	await addPasskey(c.env.DB, user.id, verified.credential, verified.label);
 	const codes = await regenerateRecoveryCodes(c.env.DB, user.id);
 	await startSession(c, user.id);
+	countAction("signup");
 	logSecurity("account_created", { userId: user.id, method: "passkey" });
 	return c.json({ codes, next: flow.next });
 });
@@ -738,6 +740,7 @@ app.post("/auth/google/create", async (c) => {
 	const user = await createUser(c.env.DB, name);
 	await addGoogle(c.env.DB, user.id, flow.sub);
 	await startSession(c, user.id);
+	countAction("signup");
 	logSecurity("account_created", { userId: user.id, method: "google" });
 	// No recovery codes here: Google has its own account recovery, and this is often
 	// halfway through connecting an assistant. The account page suggests a backup.

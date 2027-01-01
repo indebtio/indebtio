@@ -1,3 +1,4 @@
+import { withCounts } from "./counts.ts";
 import OAuthProvider, {
 	insufficientScope,
 	OAuthError,
@@ -97,7 +98,7 @@ export default {
 				);
 			}
 		}
-		return provider.fetch(request, env, ctx);
+		return withCounts(request, env.APP_COUNTS, ctx, () => provider.fetch(request, env, ctx));
 	},
 	scheduled(_controller, env, ctx) {
 		ctx.waitUntil(runCron(env));

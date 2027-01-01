@@ -1,3 +1,4 @@
+import { countAction } from "../counts.ts";
 /**
  * Debts in both directions. Every change is also written to debt_events, the
  * append-only timeline and evidence trail.
@@ -325,6 +326,7 @@ export async function createDebts(
 		if (already) return already;
 		throw error;
 	}
+	countAction("debt_recorded", made.length);
 	const debts = await getDebts(
 		db,
 		user.id,
