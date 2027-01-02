@@ -12,7 +12,7 @@
 		"fonts": "node scripts/fonts.mjs"
 	},
 	"devDependencies": {
-		"@fontsource/ibm-plex-mono": "^5.3.2",
+		"@fontsource/ibm-plex-mono": "^6.0.1",
 		"@fontsource/ibm-plex-sans": "^5.3.1"
 	}
 }
